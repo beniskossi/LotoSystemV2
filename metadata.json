@@ -1,0 +1,18 @@
+{
+  "name": "SystemLoto Pro",
+  "description": "Plateforme industrielle de synthèse stochastique et de prédiction Platinum v3.2.2.",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ],
+  "version": "3.2.2",
+  "author": "LotoPro Engineering Platinum",
+  "features": [
+    "Synthèse FFT Future",
+    "Optimisation Ant Colony (ACO)",
+    "Oracle Live Audio G-2.5",
+    "Saisie Vision Gemini 3",
+    "Schéma Nexus Synchronisé",
+    "Méta-Analyse Fusionnelle"
+  ]
+}

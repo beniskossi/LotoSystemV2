@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "@google/genai": "npm:@google/genai@^1.33.0",
+    "std/": "https://deno.land/std@0.168.0/"
+  }
+}
