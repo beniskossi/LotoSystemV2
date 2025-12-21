@@ -6,10 +6,10 @@
 
 Ajoutez ces variables dans votre projet Vercel ou dans `.env.local` :
 
-```bash
+\`\`\`bash
 NEXT_PUBLIC_SUPABASE_URL=https://votre-projet.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=votre-cle-anon
-```
+\`\`\`
 
 ## Scripts SQL à exécuter
 
@@ -47,7 +47,7 @@ L'application utilise les Edge Functions Next.js pour communiquer avec Supabase 
 
 ### Utilisation
 
-```typescript
+\`\`\`typescript
 // Exemple: Récupérer les résultats
 const response = await fetch('/api/draws/Reveil?limit=100')
 const { data } = await response.json()
@@ -62,7 +62,7 @@ await fetch('/api/draws/Reveil', {
     machine: [5, 18, 32, 44, 71]
   })
 })
-```
+\`\`\`
 
 ## Synchronisation automatique
 

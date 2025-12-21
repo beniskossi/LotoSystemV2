@@ -18,19 +18,19 @@ Moteur d'analyse stochastique qui combine plusieurs approches :
 
 #### Installation des dépendances
 
-```bash
+\`\`\`bash
 pip install pandas numpy scipy
-```
+\`\`\`
 
 #### Utilisation en ligne de commande
 
-```bash
+\`\`\`bash
 python3 scripts/loto_analyzer.py '[{"date":"01/01/2024","gagnants":[12,45,67,89,2]}]'
-```
+\`\`\`
 
 #### Format de sortie JSON
 
-```json
+\`\`\`json
 {
   "total_draws": 100,
   "frequency_report": {"12": 15, "45": 14, ...},
@@ -51,7 +51,7 @@ python3 scripts/loto_analyzer.py '[{"date":"01/01/2024","gagnants":[12,45,67,89,
     "12": {"avg_gap": 5.2, "last_seen": 3}
   }
 }
-```
+\`\`\`
 
 ## API Routes
 
@@ -60,15 +60,15 @@ python3 scripts/loto_analyzer.py '[{"date":"01/01/2024","gagnants":[12,45,67,89,
 Exécute l'analyse Python avancée sur les données d'un tirage.
 
 **Body :**
-```json
+\`\`\`json
 {
   "drawName": "Loto National",
   "limit": 100
 }
-```
+\`\`\`
 
 **Réponse :**
-```json
+\`\`\`json
 {
   "success": true,
   "drawName": "Loto National",
@@ -83,7 +83,7 @@ Exécute l'analyse Python avancée sur les données d'un tirage.
   },
   "timestamp": "2024-01-15T10:30:00.000Z"
 }
-```
+\`\`\`
 
 ### GET `/api/analytics/advanced?drawName=Loto%20National&limit=100`
 
@@ -91,7 +91,7 @@ Alternative GET avec paramètres d'URL.
 
 ## Intégration dans l'application
 
-```typescript
+\`\`\`typescript
 // Exemple d'utilisation dans un composant
 const fetchAdvancedAnalytics = async (drawName: string) => {
   const response = await fetch('/api/analytics/advanced', {
@@ -103,7 +103,7 @@ const fetchAdvancedAnalytics = async (drawName: string) => {
   const data = await response.json()
   return data.analytics
 }
-```
+\`\`\`
 
 ## Méthodes d'analyse
 
