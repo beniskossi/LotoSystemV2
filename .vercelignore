@@ -1,0 +1,10 @@
+# Supabase Edge Functions (Deno runtime, not for Vercel deployment)
+supabase/functions/
+
+# Python scripts
+scripts/*.py
+
+# Development files
+*.log
+.env.local
+.DS_Store
