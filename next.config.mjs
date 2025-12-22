@@ -6,6 +6,16 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  experimental: {
+    turbo: {
+      rules: {
+        '*.css': {
+          loaders: ['postcss-loader'],
+        },
+      },
+    },
+    optimizeCss: false,
+  },
 }
 
 export default nextConfig
