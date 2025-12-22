@@ -75,8 +75,8 @@ function calculateSpectral(results: any[]) {
   if (N < 10) return []
   const data = []
   for (let num = 1; num <= 90; num++) {
-    const signal = results.slice(0, N).map((d) => (d.gagnants.includes(num) ? 1 : 0))
-    const mean = signal.reduce((a, b) => a + b, 0) / N
+    const signal = results.slice(0, N).map((d) => (d.gagnants.includes(num) ? 1 : 0) as number)
+    const mean = signal.reduce((a: number, b: number) => a + b, 0) / N
     let maxPower = 0
     let dominantP = 0
     const components = []
@@ -118,12 +118,12 @@ function calculateSpectral(results: any[]) {
 function calculateFractal(history: any[]) {
   const results = []
   for (let num = 1; num <= 90; num++) {
-    const signal = history.slice(0, 150).map((d) => (d.gagnants.includes(num) ? 1 : 0))
+    const signal = history.slice(0, 150).map((d) => (d.gagnants.includes(num) ? 1 : 0) as number)
     if (signal.length < 25) {
       results.push({ number: num, hurst: 0.5, regime: "RANDOM", strength: 0 })
       continue
     }
-    const mean = signal.reduce((a, b) => a + b, 0) / signal.length
+    const mean = signal.reduce((a: number, b: number) => a + b, 0) / signal.length
     const deviations = signal.map((s) => s - mean)
     const cumulative: number[] = []
     let cur = 0

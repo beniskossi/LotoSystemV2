@@ -18,8 +18,7 @@ export async function POST(request: NextRequest) {
 
     console.log("[v0] Fetching draw data for advanced analytics:", drawName)
 
-    // Récupération des données depuis Supabase
-    const supabase = createClient()
+    const supabase = await createClient()
     const { data: draws, error } = await supabase
       .from("draw_results")
       .select("*")
@@ -38,8 +37,7 @@ export async function POST(request: NextRequest) {
 
     console.log("[v0] Processing", draws.length, "draws")
 
-    // Préparation des données au format Python
-    const pythonData = draws.map((draw) => ({
+    const pythonData = draws.map((draw: any) => ({
       date: draw.draw_date,
       gagnants: draw.numbers,
     }))

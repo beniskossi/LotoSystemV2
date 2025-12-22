@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase"
+import { ExternalProviderService } from "@/services/lotobonheurService"
 
 /**
  * API Route pour récupérer tous les résultats via l'API officielle
@@ -14,30 +14,13 @@ export async function GET(request: NextRequest) {
 
     console.log("[v0] Month parameter:", month)
 
-    const supabase = createClient()
+    const results = await ExternalProviderService.fetchResultsByMonth(month || undefined)
 
-    const { data, error } = await supabase.functions.invoke("proxy-results", {
-      body: { month: month || undefined },
-    })
-
-    if (error) {
-      console.error("[v0] Supabase function error:", error)
-      return NextResponse.json(
-        { success: false, error: "Failed to fetch from external API", details: error },
-        { status: 500 },
-      )
-    }
-
-    if (!data || !data.success) {
-      console.error("[v0] External API returned unsuccessful response")
-      return NextResponse.json({ success: false, error: "External API returned no data" }, { status: 502 })
-    }
-
-    console.log("[v0] Successfully fetched results, weeks:", data.drawsResultsWeekly?.length)
+    console.log("[v0] Successfully fetched results:", results.length)
 
     return NextResponse.json({
       success: true,
-      data: data.drawsResultsWeekly,
+      data: results,
       month: month || "current",
     })
   } catch (error) {
