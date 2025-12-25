@@ -15,6 +15,8 @@ import type {
  * Moteur Mathématique Nexus v9.0 - Production Core
  */
 
+let mathWorker: Worker | null = null
+
 const getBaseUrl = () => {
   try {
     return import.meta.url
@@ -23,24 +25,38 @@ const getBaseUrl = () => {
   }
 }
 
-const mathWorker = new Worker(new URL("./workers/math.worker.ts", getBaseUrl()), { type: "module" })
+const initWorker = () => {
+  if (typeof window === "undefined") return null
+  if (!mathWorker) {
+    mathWorker = new Worker(new URL("./workers/math.worker.ts", getBaseUrl()), { type: "module" })
+  }
+  return mathWorker
+}
 
 const setComputing = (state: boolean) => {
-  window.dispatchEvent(new CustomEvent("NEXUS_COMPUTING_STATE", { detail: { state } }))
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("NEXUS_COMPUTING_STATE", { detail: { state } }))
+  }
 }
 
 export const callWorker = (task: string, history: DrawResult[], drawName?: string): Promise<any> => {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    const worker = initWorker()
+    if (!worker) {
+      reject(new Error("Worker not available in server environment"))
+      return
+    }
+
     setComputing(true)
     const handler = (e: MessageEvent) => {
       if (e.data.task === task) {
-        mathWorker.removeEventListener("message", handler)
+        worker.removeEventListener("message", handler)
         setComputing(false)
         resolve(e.data.result)
       }
     }
-    mathWorker.addEventListener("message", handler)
-    mathWorker.postMessage({ task, history, drawName })
+    worker.addEventListener("message", handler)
+    worker.postMessage({ task, history, drawName })
   })
 }
 
