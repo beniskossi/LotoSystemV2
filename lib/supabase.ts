@@ -12,10 +12,18 @@ export function getSupabaseBrowserClient() {
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
   if (!supabaseUrl || !supabaseKey) {
+    console.error("[v0] Missing Supabase environment variables")
     throw new Error("Missing Supabase environment variables")
   }
 
-  browserClient = createBrowserClient(supabaseUrl, supabaseKey)
+  console.log("[v0] Creating Supabase browser client with URL:", supabaseUrl.slice(0, 30) + "...")
+
+  browserClient = createBrowserClient(supabaseUrl, supabaseKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+    },
+  })
   return browserClient
 }
 
@@ -43,5 +51,7 @@ export async function getSupabaseServerClient() {
 export const createClient = getSupabaseServerClient
 
 export function isSupabaseConfigured(): boolean {
-  return !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+  const configured = !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+  console.log("[v0] Supabase configured:", configured)
+  return configured
 }

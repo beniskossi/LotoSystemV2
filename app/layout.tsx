@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import { GlobalErrorBoundary } from "@/components/ui/GlobalErrorBoundary"
+import { AppStateProvider } from "@/contexts/AppStateContext"
 import "./globals.css"
 
 const geist = Geist({
@@ -64,7 +65,9 @@ export default function RootLayout({
         />
       </head>
       <body className={`${geist.variable} ${geistMono.variable} font-sans antialiased`}>
-        <GlobalErrorBoundary>{children}</GlobalErrorBoundary>
+        <AppStateProvider>
+          <GlobalErrorBoundary>{children}</GlobalErrorBoundary>
+        </AppStateProvider>
         <Analytics />
       </body>
     </html>

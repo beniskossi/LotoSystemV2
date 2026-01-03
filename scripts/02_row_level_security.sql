@@ -9,92 +9,108 @@ ALTER TABLE algo_weights ENABLE ROW LEVEL SECURITY;
 ALTER TABLE learning_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE prediction_history ENABLE ROW LEVEL SECURITY;
 
--- Politique : Lecture publique pour draw_results
+-- NOTE: Il est recommandé d'utiliser scripts/00_setup_complete.sql
+-- Ce fichier est conservé pour la compatibilité mais peut causer des erreurs si des politiques existent déjà
+
+-- Supprimer TOUTES les politiques existantes de manière sécurisée
+DO $$ 
+DECLARE
+    r RECORD;
+BEGIN
+    -- Supprimer toutes les politiques existantes sur nos tables
+    FOR r IN 
+        SELECT schemaname, tablename, policyname
+        FROM pg_policies
+        WHERE tablename IN ('draw_results', 'predictions', 'sync_logs', 'algo_weights', 'learning_sessions', 'prediction_history')
+          AND schemaname = 'public'
+    LOOP
+        EXECUTE format('DROP POLICY IF EXISTS %I ON %I.%I', r.policyname, r.schemaname, r.tablename);
+        RAISE NOTICE 'Supprimé: % sur %.%', r.policyname, r.schemaname, r.tablename;
+    END LOOP;
+END $$;
+
+-- Politiques publiques pour draw_results (application publique de loterie)
 CREATE POLICY "Public read access on draw_results"
     ON draw_results
     FOR SELECT
     USING (true);
 
--- Politique : Insertion pour utilisateurs authentifiés uniquement
-CREATE POLICY "Authenticated insert on draw_results"
+CREATE POLICY "Public insert on draw_results"
     ON draw_results
     FOR INSERT
-    WITH CHECK (auth.role() = 'authenticated' OR auth.role() = 'service_role');
+    WITH CHECK (true);
 
--- Politique : Mise à jour pour utilisateurs authentifiés
-CREATE POLICY "Authenticated update on draw_results"
+CREATE POLICY "Public update on draw_results"
     ON draw_results
     FOR UPDATE
-    USING (auth.role() = 'authenticated' OR auth.role() = 'service_role');
+    USING (true);
 
--- Politique : Suppression pour utilisateurs authentifiés
-CREATE POLICY "Authenticated delete on draw_results"
+CREATE POLICY "Public delete on draw_results"
     ON draw_results
     FOR DELETE
-    USING (auth.role() = 'authenticated' OR auth.role() = 'service_role');
+    USING (true);
 
--- Politique : Lecture publique pour predictions
+-- Politiques publiques pour predictions
 CREATE POLICY "Public read access on predictions"
     ON predictions
     FOR SELECT
     USING (true);
 
--- Politique : Insertion service_role uniquement pour predictions
-CREATE POLICY "Service role insert on predictions"
+CREATE POLICY "Public insert on predictions"
     ON predictions
     FOR INSERT
-    WITH CHECK (auth.role() = 'service_role' OR auth.role() = 'authenticated');
+    WITH CHECK (true);
 
--- Politique : Lecture publique pour sync_logs
+CREATE POLICY "Public update on predictions"
+    ON predictions
+    FOR UPDATE
+    USING (true);
+
+-- Politiques publiques pour sync_logs
 CREATE POLICY "Public read access on sync_logs"
     ON sync_logs
     FOR SELECT
     USING (true);
 
--- Politique : Insertion service_role pour sync_logs
-CREATE POLICY "Service role insert on sync_logs"
+CREATE POLICY "Public insert on sync_logs"
     ON sync_logs
     FOR INSERT
-    WITH CHECK (auth.role() = 'service_role' OR auth.role() = 'authenticated');
+    WITH CHECK (true);
 
--- Politique : Lecture publique pour algo_weights
+-- Politiques publiques pour algo_weights
 CREATE POLICY "Public read access on algo_weights"
     ON algo_weights
     FOR SELECT
     USING (true);
 
--- Politique : Upsert authenticated pour algo_weights
-CREATE POLICY "Authenticated upsert on algo_weights"
+CREATE POLICY "Public upsert on algo_weights"
     ON algo_weights
     FOR ALL
-    USING (auth.role() = 'authenticated' OR auth.role() = 'service_role');
+    USING (true);
 
--- Politique : Lecture publique pour learning_sessions
+-- Politiques publiques pour learning_sessions
 CREATE POLICY "Public read access on learning_sessions"
     ON learning_sessions
     FOR SELECT
     USING (true);
 
--- Politique : Insertion authenticated pour learning_sessions
-CREATE POLICY "Authenticated insert on learning_sessions"
+CREATE POLICY "Public insert on learning_sessions"
     ON learning_sessions
     FOR INSERT
-    WITH CHECK (auth.role() = 'authenticated' OR auth.role() = 'service_role');
+    WITH CHECK (true);
 
--- Politique : Lecture publique pour prediction_history
+-- Politiques publiques pour prediction_history
 CREATE POLICY "Public read access on prediction_history"
     ON prediction_history
     FOR SELECT
     USING (true);
 
--- Politique : Insertion authenticated pour prediction_history
-CREATE POLICY "Authenticated insert on prediction_history"
+CREATE POLICY "Public insert on prediction_history"
     ON prediction_history
     FOR INSERT
-    WITH CHECK (auth.role() = 'authenticated' OR auth.role() = 'service_role');
+    WITH CHECK (true);
 
--- Politique : Update authenticated pour prediction_history (feedback)
-CREATE POLICY "Authenticated update on prediction_history"
+CREATE POLICY "Public update on prediction_history"
     ON prediction_history
     FOR UPDATE
-    USING (auth.role() = 'authenticated' OR auth.role() = 'service_role');
+    USING (true);

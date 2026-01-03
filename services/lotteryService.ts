@@ -209,18 +209,45 @@ export const deleteResult = async (drawName: string, id: string) => {
 
 // Fonctions utilitaires restantes...
 export const checkAndSyncTodaysResults = async (force = false) => {
-  if (!navigator.onLine) return
+  console.log("[v0] Starting daily sync check...")
+
+  if (!navigator.onLine) {
+    console.log("[v0] Offline - skipping sync")
+    return
+  }
+
   const lastSync = Number.parseInt(localStorage.getItem(LAST_SYNC_KEY) || "0")
-  if (!force && Date.now() - lastSync < SYNC_THROTTLE_MS) return
+
+  if (!force && Date.now() - lastSync < SYNC_THROTTLE_MS) {
+    console.log("[v0] Sync throttled - last sync was recent")
+    return
+  }
+
   const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"]
   const today = days[new Date().getDay()]
   const schedule = DRAW_SCHEDULE[today] || {}
+
+  console.log(`[v0] Syncing draws for ${today}:`, Object.values(schedule))
+
+  let successCount = 0
+  let errorCount = 0
+
   for (const name of Object.values(schedule)) {
     try {
       const res = await ExternalProviderService.fetchLatestResults(name)
-      for (const r of res) await addResult(name, r)
-    } catch (e) {}
+      console.log(`[v0] Fetched ${res.length} results for ${name}`)
+
+      for (const r of res) {
+        await addResult(name, r)
+        successCount++
+      }
+    } catch (e) {
+      console.error(`[v0] Failed to sync ${name}:`, e)
+      errorCount++
+    }
   }
+
+  console.log(`[v0] Sync complete - Success: ${successCount}, Errors: ${errorCount}`)
   localStorage.setItem(LAST_SYNC_KEY, Date.now().toString())
 }
 
@@ -411,4 +438,28 @@ export const fetchAssociatedNumbers = async (num: number, drawName: string) => {
     count: data.filter((d) => d.gagnants.includes((num + i + 1) % 90 || 90)).length,
   }))
   return { number: num, following }
+}
+
+export const LotteryService = {
+  fetchResults,
+  addResult,
+  bulkAddResults,
+  updateResult,
+  deleteResult,
+  checkAndSyncTodaysResults,
+  getNextScheduledDraw,
+  fetchMathAnalysis,
+  subscribeToGlobalRealtime,
+  fetchStatistics,
+  fetchNumberGaps,
+  fetchNumberRegularity,
+  getDailySummary,
+  fetchGlobalStats,
+  checkCombinationHistory,
+  fetchNextDrawProjections,
+  fetchTopFollowersAnalysis,
+  calculateTriggerChains,
+  fetchAssociatedNumbers,
+  runPrefetchingPipeline,
+  getDrawResults: fetchResults,
 }

@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, Suspense, lazy } from "react"
+import { useEffect, Suspense, lazy } from "react"
+import { useAppState } from "@/contexts/AppStateContext"
 import { checkAndSyncTodaysResults, subscribeToGlobalRealtime, runPrefetchingPipeline } from "@/services/lotteryService"
 import { SyncManager } from "@/services/syncManager"
 import type { Draw } from "@/types"
@@ -41,31 +42,24 @@ const AppLoader = () => (
 
 function AppContent() {
   const { showToast } = useToast()
-  const [selectedDraw, setSelectedDraw] = useState<Draw | null>(null)
-  const [viewMode, setViewMode] = useState<"home" | "admin" | "lab">("home")
-  const [theme, setTheme] = useState("system")
-  const [isOnline, setIsOnline] = useState(true)
-  const [pendingSync, setPendingSync] = useState(0)
-  const [isComputing, setIsComputing] = useState(false)
-
-  // Initialize theme from localStorage
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") || "system"
-    setTheme(savedTheme)
-  }, [])
-
-  useEffect(() => {
-    const root = window.document.documentElement
-    const isDark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)
-    root.classList.toggle("dark", isDark)
-    localStorage.setItem("theme", theme)
-  }, [theme])
+  const {
+    selectedDraw,
+    setSelectedDraw,
+    viewMode,
+    setViewMode,
+    theme,
+    setTheme,
+    isOnline,
+    pendingSync,
+    isComputing,
+    setIsComputing,
+  } = useAppState()
 
   useEffect(() => {
-    setIsOnline(navigator.onLine)
     SyncManager.init()
     const syncOnStartup = async () => {
       if (navigator.onLine) {
+        console.log("[v0] Starting initial sync on app startup")
         await checkAndSyncTodaysResults()
         await SyncManager.processQueue()
         runPrefetchingPipeline()
@@ -80,13 +74,11 @@ function AppContent() {
     }, 300000)
     const unsubscribe = subscribeToGlobalRealtime()
     const handleOnline = () => {
-      setIsOnline(true)
       showToast("Nexus Reconnecté.", "success")
       checkAndSyncTodaysResults(true)
       SyncManager.processQueue()
     }
     const handleOffline = () => {
-      setIsOnline(false)
       showToast("Liaison Interrompue.", "info")
     }
     const handleVisibilityChange = () => {
@@ -95,13 +87,11 @@ function AppContent() {
         SyncManager.processQueue()
       }
     }
-    const handleQueueUpdate = (e: any) => setPendingSync(e.detail?.count || 0)
     const handleComputeState = (e: any) => setIsComputing(e.detail?.state || false)
 
     window.addEventListener("online", handleOnline)
     window.addEventListener("offline", handleOffline)
     window.addEventListener("visibilitychange", handleVisibilityChange)
-    window.addEventListener("SYNC_QUEUE_UPDATE", handleQueueUpdate)
     window.addEventListener("NEXUS_COMPUTING_STATE" as any, handleComputeState)
 
     return () => {
@@ -110,12 +100,12 @@ function AppContent() {
       window.removeEventListener("online", handleOnline)
       window.removeEventListener("offline", handleOffline)
       window.removeEventListener("visibilitychange", handleVisibilityChange)
-      window.removeEventListener("SYNC_QUEUE_UPDATE", handleQueueUpdate)
       window.removeEventListener("NEXUS_COMPUTING_STATE" as any, handleComputeState)
     }
-  }, [showToast])
+  }, [showToast, setIsComputing])
 
   const handleDashboardSelect = (draw: Draw) => {
+    console.log("[v0] Dashboard selected draw:", draw.name)
     setSelectedDraw(draw)
     setViewMode("home")
     window.scrollTo({ top: 0, behavior: "smooth" })

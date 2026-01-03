@@ -1,156 +1,266 @@
-import { supabase, isSupabaseConfigured } from './supabaseClient';
-import type { SyncLog } from '../types';
+import { supabase, isSupabaseConfigured } from "./supabaseClient"
+import type { SyncLog } from "../types"
 
-const QUEUE_KEY = 'lotopro_sync_queue_v7';
-const LOGS_KEY = 'lotopro_sync_logs';
-const MAX_RETRY = 5;
+const QUEUE_KEY = "lotopro_sync_queue_v7"
+const LOGS_KEY = "lotopro_sync_logs"
+const MAX_RETRY = 5
 
 interface SyncTask {
-    id: string;
-    table: string;
-    payload: any;
-    type: 'UPSERT' | 'DELETE';
-    timestamp: number;
-    retryCount: number;
-    options?: any;
+  id: string
+  table: string
+  payload: any
+  type: "UPSERT" | "DELETE"
+  timestamp: number
+  retryCount: number
+  options?: any
 }
 
-let isProcessing = false;
+let isProcessing = false
 
 export const SyncManager = {
-    getQueue: (): SyncTask[] => {
-        try {
-            return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
-        } catch (e) { return []; }
-    },
-    
-    getLogs: (): SyncLog[] => {
-        try {
-            return JSON.parse(localStorage.getItem(LOGS_KEY) || '[]');
-        } catch (e) { return []; }
-    },
-    
-    saveQueue: (q: SyncTask[]) => {
-        localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
-        window.dispatchEvent(new CustomEvent('SYNC_QUEUE_UPDATE', { detail: { count: q.length } }));
-    },
-
-    addLog: (action: string, status: SyncLog['status'], details: string) => {
-        const logs = SyncManager.getLogs();
-        const newLog: SyncLog = { id: crypto.randomUUID(), timestamp: Date.now(), action, status, details };
-        localStorage.setItem(LOGS_KEY, JSON.stringify([newLog, ...logs].slice(0, 50)));
-        window.dispatchEvent(new CustomEvent('SYNC_LOGS_UPDATE', { detail: { logs: [newLog, ...logs] } }));
-    },
-
-    /**
-     * Planifie une mise à jour ou un ajout (supporte les objets uniques ou les tableaux)
-     */
-    scheduleUpsert: async (table: string, payload: any, options?: any) => {
-        if (!isSupabaseConfigured()) return;
-        
-        const task: SyncTask = { 
-            id: crypto.randomUUID(), 
-            table, 
-            payload, 
-            type: 'UPSERT', 
-            timestamp: Date.now(), 
-            retryCount: 0,
-            options 
-        };
-        
-        // Tentative directe si en ligne
-        if (navigator.onLine && !isProcessing) {
-            try {
-                const { error } = await supabase.from(table).upsert(payload, options);
-                if (error) throw error;
-                SyncManager.addLog(`Cloud Sync`, 'success', `Données transmises vers ${table}.`);
-                return;
-            } catch (e) {
-                console.warn("[Nexus Sync] Échec direct, mise en file d'attente.");
-            }
-        }
-        
-        const q = SyncManager.getQueue();
-        
-        // Dédoublonnage simple pour les objets uniques (basé sur draw_name et date)
-        if (!Array.isArray(payload) && payload.draw_name && payload.date) {
-            const existingIdx = q.findIndex(t => 
-                t.table === table && 
-                !Array.isArray(t.payload) &&
-                t.payload.draw_name === payload.draw_name && 
-                t.payload.date === payload.date
-            );
-            if (existingIdx !== -1) q.splice(existingIdx, 1);
-        }
-
-        q.push(task);
-        SyncManager.saveQueue(q);
-        SyncManager.addLog(`Local Queue`, 'info', `Tâche planifiée pour ${table}.`);
-    },
-
-    scheduleDelete: async (table: string, id: string) => {
-        if (!isSupabaseConfigured()) return;
-        const task: SyncTask = { id: crypto.randomUUID(), table, payload: { id }, type: 'DELETE', timestamp: Date.now(), retryCount: 0 };
-        
-        if (navigator.onLine && !isProcessing) {
-            try {
-                const { error } = await supabase.from(table).delete().eq('id', id);
-                if (error) throw error;
-                SyncManager.addLog(`Cloud Sync`, 'success', `Entrée supprimée.`);
-                return;
-            } catch (e) {}
-        }
-        
-        const q = SyncManager.getQueue();
-        q.push(task);
-        SyncManager.saveQueue(q);
-    },
-
-    processQueue: async () => {
-        if (isProcessing || !navigator.onLine || !isSupabaseConfigured()) return;
-        
-        const queue = SyncManager.getQueue();
-        if (queue.length === 0) return;
-
-        isProcessing = true;
-        SyncManager.addLog(`Sync Engine`, 'info', `Vidage de la file (${queue.length} tâches)...`);
-        
-        const remaining: SyncTask[] = [];
-
-        for (const task of queue) {
-            try {
-                let error;
-                if (task.type === 'UPSERT') {
-                    const result = await supabase.from(task.table).upsert(task.payload, task.options);
-                    error = result.error;
-                } else {
-                    const result = await supabase.from(task.table).delete().eq('id', task.payload.id);
-                    error = result.error;
-                }
-
-                if (error) throw error;
-            } catch (e) {
-                if (task.retryCount < MAX_RETRY) {
-                    task.retryCount++;
-                    remaining.push(task);
-                } else {
-                    SyncManager.addLog(`Critical Failure`, 'failed', `Perte de donnée sur ${task.table} après ${MAX_RETRY} essais.`);
-                }
-            }
-        }
-        
-        SyncManager.saveQueue(remaining);
-        isProcessing = false;
-        
-        if (remaining.length === 0) {
-            SyncManager.addLog(`Sync Complete`, 'success', `Toutes les données sont synchronisées.`);
-            window.dispatchEvent(new CustomEvent('GLOBAL_DATA_SYNCED'));
-        }
-    },
-
-    init: () => {
-        window.addEventListener('online', () => SyncManager.processQueue());
-        // Vérification toutes les 3 minutes
-        setInterval(() => SyncManager.processQueue(), 180000);
+  getQueue: (): SyncTask[] => {
+    try {
+      return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]")
+    } catch (e) {
+      console.error("[v0] Failed to read sync queue:", e)
+      return []
     }
-};
+  },
+
+  getLogs: (): SyncLog[] => {
+    try {
+      return JSON.parse(localStorage.getItem(LOGS_KEY) || "[]")
+    } catch (e) {
+      return []
+    }
+  },
+
+  saveQueue: (q: SyncTask[]) => {
+    try {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(q))
+      window.dispatchEvent(new CustomEvent("SYNC_QUEUE_UPDATE", { detail: { count: q.length } }))
+    } catch (e) {
+      console.error("[v0] Failed to save sync queue:", e)
+    }
+  },
+
+  addLog: (action: string, status: SyncLog["status"], details: string) => {
+    try {
+      const logs = SyncManager.getLogs()
+      const newLog: SyncLog = { id: crypto.randomUUID(), timestamp: Date.now(), action, status, details }
+      localStorage.setItem(LOGS_KEY, JSON.stringify([newLog, ...logs].slice(0, 50)))
+      window.dispatchEvent(new CustomEvent("SYNC_LOGS_UPDATE", { detail: { logs: [newLog, ...logs] } }))
+      console.log(`[v0] Sync log: [${status.toUpperCase()}] ${action} - ${details}`)
+    } catch (e) {
+      console.error("[v0] Failed to add sync log:", e)
+    }
+  },
+
+  scheduleUpsert: async (table: string, payload: any, options?: any) => {
+    if (!isSupabaseConfigured()) {
+      console.warn("[v0] Supabase not configured, skipping sync task")
+      return
+    }
+
+    const task: SyncTask = {
+      id: crypto.randomUUID(),
+      table,
+      payload,
+      type: "UPSERT",
+      timestamp: Date.now(),
+      retryCount: 0,
+      options,
+    }
+
+    if (navigator.onLine && !isProcessing) {
+      try {
+        console.log(`[v0] Attempting immediate upsert to ${table}`)
+        const { error } = await supabase.from(table).upsert(payload, options)
+        if (error) {
+          console.error("[v0] Immediate upsert failed:", error)
+          throw error
+        }
+        console.log(`[v0] Immediate upsert successful for ${table}`)
+        SyncManager.addLog(`Cloud Sync`, "success", `Données transmises vers ${table}.`)
+        return
+      } catch (e: any) {
+        console.warn("[v0] Immediate sync failed, queueing task:", e.message)
+      }
+    }
+
+    const q = SyncManager.getQueue()
+
+    // Deduplication for single objects
+    if (!Array.isArray(payload) && payload.draw_name && payload.date) {
+      const existingIdx = q.findIndex(
+        (t) =>
+          t.table === table &&
+          !Array.isArray(t.payload) &&
+          t.payload.draw_name === payload.draw_name &&
+          t.payload.date === payload.date,
+      )
+      if (existingIdx !== -1) {
+        console.log("[v0] Removing duplicate task from queue")
+        q.splice(existingIdx, 1)
+      }
+    }
+
+    q.push(task)
+    SyncManager.saveQueue(q)
+    SyncManager.addLog(`Local Queue`, "info", `Tâche planifiée pour ${table}.`)
+  },
+
+  scheduleDelete: async (table: string, id: string) => {
+    if (!isSupabaseConfigured()) {
+      console.warn("[v0] Supabase not configured, skipping delete task")
+      return
+    }
+
+    const task: SyncTask = {
+      id: crypto.randomUUID(),
+      table,
+      payload: { id },
+      type: "DELETE",
+      timestamp: Date.now(),
+      retryCount: 0,
+    }
+
+    if (navigator.onLine && !isProcessing) {
+      try {
+        const { error } = await supabase.from(table).delete().eq("id", id)
+        if (error) throw error
+        SyncManager.addLog(`Cloud Sync`, "success", `Entrée supprimée.`)
+        return
+      } catch (e) {
+        console.warn("[v0] Immediate delete failed, queueing")
+      }
+    }
+
+    const q = SyncManager.getQueue()
+    q.push(task)
+    SyncManager.saveQueue(q)
+  },
+
+  processQueue: async () => {
+    if (isProcessing) {
+      console.log("[v0] Sync already in progress, skipping")
+      return
+    }
+
+    if (!navigator.onLine) {
+      console.log("[v0] Device is offline, sync postponed")
+      return
+    }
+
+    if (!isSupabaseConfigured()) {
+      console.log("[v0] Supabase not configured, clearing queue to prevent infinite retries")
+      SyncManager.saveQueue([])
+      return
+    }
+
+    const queue = SyncManager.getQueue()
+    if (queue.length === 0) {
+      console.log("[v0] Sync queue is empty")
+      return
+    }
+
+    isProcessing = true
+    console.log(`[v0] Processing ${queue.length} queued sync tasks...`)
+    SyncManager.addLog(`Sync Engine`, "info", `Vidage de la file (${queue.length} tâches)...`)
+
+    const remaining: SyncTask[] = []
+    let processedCount = 0
+    let errorCount = 0
+
+    for (const task of queue) {
+      try {
+        console.log(`[v0] Processing task ${task.type} for table ${task.table}`, {
+          payloadType: Array.isArray(task.payload) ? "array" : "object",
+          payloadLength: Array.isArray(task.payload) ? task.payload.length : 1,
+          retryCount: task.retryCount,
+        })
+
+        let error
+        if (task.type === "UPSERT") {
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Request timeout after 15s")), 15000),
+          )
+
+          const upsertPromise = supabase.from(task.table).upsert(task.payload, task.options)
+
+          const result = (await Promise.race([upsertPromise, timeoutPromise])) as any
+          error = result.error
+
+          if (error) {
+            console.error("[v0] Supabase upsert error:", {
+              code: error.code,
+              message: error.message,
+              details: error.details,
+              hint: error.hint,
+            })
+          }
+        } else {
+          const result = await supabase.from(task.table).delete().eq("id", task.payload.id)
+          error = result.error
+        }
+
+        if (error) {
+          throw error
+        }
+
+        processedCount++
+        console.log(`[v0] Task processed successfully (${processedCount}/${queue.length})`)
+      } catch (e: any) {
+        errorCount++
+        console.error("[v0] Sync task error:", {
+          message: e.message,
+          name: e.name,
+          taskType: task.type,
+          table: task.table,
+          retryCount: task.retryCount,
+        })
+
+        if (task.retryCount < MAX_RETRY) {
+          task.retryCount++
+          remaining.push(task)
+          console.log(`[v0] Task will retry (attempt ${task.retryCount}/${MAX_RETRY})`)
+        } else {
+          console.error(`[v0] Task permanently failed after ${MAX_RETRY} attempts:`, task)
+          SyncManager.addLog(
+            `Critical Failure`,
+            "failed",
+            `Perte de donnée sur ${task.table} après ${MAX_RETRY} essais.`,
+          )
+        }
+      }
+    }
+
+    SyncManager.saveQueue(remaining)
+    isProcessing = false
+
+    console.log(
+      `[v0] Sync complete - Processed: ${processedCount}, Errors: ${errorCount}, Remaining: ${remaining.length}`,
+    )
+
+    if (remaining.length === 0) {
+      SyncManager.addLog(`Sync Complete`, "success", `Toutes les données sont synchronisées.`)
+      window.dispatchEvent(new CustomEvent("GLOBAL_DATA_SYNCED"))
+    } else {
+      SyncManager.addLog(`Sync Partial`, "info", `${processedCount} réussies, ${remaining.length} en attente.`)
+    }
+  },
+
+  init: () => {
+    console.log("[v0] Initializing SyncManager")
+    window.addEventListener("online", () => {
+      console.log("[v0] Network online - triggering sync")
+      SyncManager.processQueue()
+    })
+    // Check queue every 3 minutes
+    setInterval(() => {
+      if (navigator.onLine && !isProcessing) {
+        SyncManager.processQueue()
+      }
+    }, 180000)
+  },
+}

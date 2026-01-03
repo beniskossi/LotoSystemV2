@@ -6,10 +6,10 @@
 
 Ajoutez ces variables dans votre projet Vercel ou dans `.env.local` :
 
-\`\`\`bash
+```bash
 NEXT_PUBLIC_SUPABASE_URL=https://votre-projet.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=votre-cle-anon
-\`\`\`
+```
 
 ## Scripts SQL à exécuter
 
@@ -47,7 +47,7 @@ L'application utilise les Edge Functions Next.js pour communiquer avec Supabase 
 
 ### Utilisation
 
-\`\`\`typescript
+```typescript
 // Exemple: Récupérer les résultats
 const response = await fetch('/api/draws/Reveil?limit=100')
 const { data } = await response.json()
@@ -62,7 +62,7 @@ await fetch('/api/draws/Reveil', {
     machine: [5, 18, 32, 44, 71]
   })
 })
-\`\`\`
+```
 
 ## Synchronisation automatique
 
@@ -86,11 +86,29 @@ Le realtime est automatiquement activé pour :
 
 ## Sécurité (RLS)
 
-Row Level Security est activé sur toutes les tables avec les politiques suivantes :
+Row Level Security est activé sur toutes les tables avec **accès public complet**.
 
-- **Lecture publique** pour tous les résultats et prédictions
-- **Écriture authentifiée** pour modifier les données
-- **Service role** pour les opérations administratives
+### ⚠️ Configuration actuelle : Accès public
+
+Les politiques RLS actuelles permettent un accès public complet (lecture et écriture) à toutes les tables. Ceci est approprié pour une application de loterie publique où :
+
+- Les résultats de tirages sont des données publiques
+- Les utilisateurs peuvent ajouter/consulter des prédictions sans compte
+- Pas de données sensibles ou personnelles stockées
+
+### 🔒 Pour une version production sécurisée
+
+Si vous souhaitez restreindre l'accès en production, modifiez `scripts/02_row_level_security.sql` :
+
+```sql
+-- Exemple: Restreindre l'insertion aux utilisateurs authentifiés
+CREATE POLICY "Authenticated insert on draw_results"
+    ON draw_results
+    FOR INSERT
+    WITH CHECK (auth.role() = 'authenticated');
+```
+
+Ensuite, configurez l'authentification Supabase et mettez à jour le client pour gérer les sessions utilisateur.
 
 ## Migration depuis Vite
 

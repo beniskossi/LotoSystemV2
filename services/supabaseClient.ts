@@ -1,60 +1,39 @@
 "use client"
 
-import { createBrowserClient } from "@supabase/ssr"
+import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase"
 
-const getEnvVar = (key: string): string => {
-  if (typeof window !== "undefined") {
-    // Client-side Next.js environment variables
-    return (window as any).ENV?.[key] || process.env[key] || ""
-  }
-  return process.env[key] || ""
-}
+// Export the configured check
+export { isSupabaseConfigured }
 
-const supabaseUrl = getEnvVar("NEXT_PUBLIC_SUPABASE_URL")
-const supabaseAnonKey = getEnvVar("NEXT_PUBLIC_SUPABASE_ANON_KEY")
-
-export const isSupabaseConfigured = () => {
-  return !!supabaseUrl && !!supabaseAnonKey && supabaseUrl !== "placeholder" && !supabaseUrl.includes("placeholder")
-}
-
-// Singleton pattern for browser client
-let browserClientInstance: ReturnType<typeof createBrowserClient> | null = null
-
+// Export the browser client singleton
 export const supabase = (() => {
-  if (browserClientInstance) return browserClientInstance
-
   if (!isSupabaseConfigured()) {
+    console.warn("[v0] Supabase not configured, using mock client")
     // Return dummy client for development without Supabase
     return {
       from: () => ({
-        select: async () => ({ data: [], error: null }),
-        insert: async () => ({ data: [], error: null }),
-        upsert: async () => ({ data: [], error: null }),
-        delete: async () => ({ data: [], error: null }),
+        select: async () => ({ data: [], error: new Error("Supabase not configured") }),
+        insert: async () => ({ data: [], error: new Error("Supabase not configured") }),
+        upsert: async () => ({ data: [], error: new Error("Supabase not configured") }),
+        delete: async () => ({ data: [], error: new Error("Supabase not configured") }),
+        update: async () => ({ data: [], error: new Error("Supabase not configured") }),
       }),
       auth: {
-        signInWithPassword: async () => ({ data: null, error: null }),
-        signOut: async () => ({ error: null }),
+        signInWithPassword: async () => ({ data: null, error: new Error("Supabase not configured") }),
+        signOut: async () => ({ error: new Error("Supabase not configured") }),
         getSession: async () => ({ data: { session: null }, error: null }),
         getUser: async () => ({ data: { user: null }, error: null }),
       },
       channel: () => ({ on: () => ({ subscribe: () => {} }), subscribe: () => {} }),
       removeChannel: () => {},
-      functions: { invoke: async () => ({ data: null, error: null }) },
+      functions: { invoke: async () => ({ data: null, error: new Error("Supabase not configured") }) },
     } as any
   }
 
-  browserClientInstance = createBrowserClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-    },
-    realtime: {
-      params: {
-        eventsPerSecond: 10,
-      },
-    },
-  })
-
-  return browserClientInstance
+  try {
+    return getSupabaseBrowserClient()
+  } catch (error) {
+    console.error("[v0] Failed to create Supabase client:", error)
+    throw error
+  }
 })()

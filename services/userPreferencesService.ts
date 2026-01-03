@@ -1,6 +1,8 @@
 import { supabase, isSupabaseConfigured } from "./supabaseClient"
 
 const WATCHLIST_KEY = "lotopro_user_watchlist"
+const ALGO_WEIGHTS_KEY = "lotopro_algo_weights"
+const ADAPTIVE_RULES_KEY = "lotopro_adaptive_rules"
 
 export const getWatchlist = (): number[] => {
   try {
@@ -97,4 +99,89 @@ export const removeFromWatchlist = (number: number): void => {
 export const isInWatchlist = (number: number): boolean => {
   const list = getWatchlist()
   return list.includes(number)
+}
+
+export const getAlgoWeights = (): any => {
+  try {
+    const raw = localStorage.getItem(ALGO_WEIGHTS_KEY)
+    return raw ? JSON.parse(raw) : getDefaultWeights()
+  } catch (e) {
+    return getDefaultWeights()
+  }
+}
+
+export const saveAlgoWeights = async (weights: any): Promise<void> => {
+  localStorage.setItem(ALGO_WEIGHTS_KEY, JSON.stringify(weights))
+  if (isSupabaseConfigured()) {
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+      if (session) {
+        await supabase.from("algo_weights").upsert({
+          user_id: session.user.id,
+          weights: weights,
+          updated_at: new Date().toISOString(),
+        })
+      }
+    } catch (e) {
+      console.warn("Error saving algo weights to Supabase", e)
+    }
+  }
+}
+
+export const getAdaptiveRules = (): any => {
+  try {
+    const raw = localStorage.getItem(ADAPTIVE_RULES_KEY)
+    return raw ? JSON.parse(raw) : getDefaultRules()
+  } catch (e) {
+    return getDefaultRules()
+  }
+}
+
+export const saveAdaptiveRules = async (rules: any): Promise<void> => {
+  localStorage.setItem(ADAPTIVE_RULES_KEY, JSON.stringify(rules))
+  if (isSupabaseConfigured()) {
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+      if (session) {
+        await supabase.from("adaptive_rules").upsert({
+          user_id: session.user.id,
+          rules: rules,
+          updated_at: new Date().toISOString(),
+        })
+      }
+    } catch (e) {
+      console.warn("Error saving adaptive rules to Supabase", e)
+    }
+  }
+}
+
+const getDefaultWeights = () => ({
+  frequency: 0.25,
+  markov: 0.2,
+  pattern: 0.15,
+  regularity: 0.15,
+  correlation: 0.15,
+  hurst: 0.1,
+})
+
+const getDefaultRules = () => ({
+  enableDynamicAdjustment: true,
+  minConfidence: 0.6,
+  maxRetries: 3,
+})
+
+export const UserPreferencesService = {
+  getWatchlist,
+  syncWatchlist,
+  addToWatchlist,
+  removeFromWatchlist,
+  isInWatchlist,
+  getAlgoWeights,
+  saveAlgoWeights,
+  getAdaptiveRules,
+  saveAdaptiveRules,
 }
