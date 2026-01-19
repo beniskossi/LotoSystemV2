@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { getSupabaseServerClient } from "@/lib/supabase"
+import { getSupabaseServerClient } from "@/lib/supabase-server"
 
 export const runtime = "edge"
 
