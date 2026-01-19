@@ -4,30 +4,65 @@ import { cookies } from "next/headers"
 
 // Singleton pattern for browser client
 let browserClient: ReturnType<typeof createBrowserClient> | null = null
+let configChecked = false
+let isConfigured = false
+
+// Check configuration once and cache result
+function checkConfig(): boolean {
+  if (configChecked) return isConfigured
+  
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  
+  isConfigured = !!(
+    supabaseUrl && 
+    supabaseKey && 
+    supabaseUrl.startsWith('https://') && 
+    supabaseKey.length > 20
+  )
+  configChecked = true
+  
+  if (!isConfigured) {
+    console.warn("[v0] Supabase not configured - app will work in offline mode only")
+  }
+  
+  return isConfigured
+}
+
+export function isSupabaseConfigured(): boolean {
+  return checkConfig()
+}
 
 export function getSupabaseBrowserClient() {
   if (browserClient) return browserClient
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-  if (!supabaseUrl || !supabaseKey) {
-    console.error("[v0] Missing Supabase environment variables")
-    throw new Error("Missing Supabase environment variables")
+  if (!checkConfig()) {
+    // Return a mock client that fails gracefully
+    return createMockClient()
   }
 
-  console.log("[v0] Creating Supabase browser client with URL:", supabaseUrl.slice(0, 30) + "...")
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
-  browserClient = createBrowserClient(supabaseUrl, supabaseKey, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-    },
-  })
-  return browserClient
+  try {
+    browserClient = createBrowserClient(supabaseUrl, supabaseKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    })
+    return browserClient
+  } catch (error) {
+    console.error("[v0] Failed to create Supabase client:", error)
+    return createMockClient()
+  }
 }
 
 export async function getSupabaseServerClient() {
+  if (!checkConfig()) {
+    throw new Error("Supabase not configured")
+  }
+  
   const cookieStore = await cookies()
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -50,8 +85,27 @@ export async function getSupabaseServerClient() {
 
 export const createClient = getSupabaseServerClient
 
-export function isSupabaseConfigured(): boolean {
-  const configured = !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
-  console.log("[v0] Supabase configured:", configured)
-  return configured
+// Mock client for when Supabase is not configured
+function createMockClient(): any {
+  const mockError = { message: "Supabase not configured - offline mode", code: "OFFLINE" }
+  
+  return {
+    from: () => ({
+      select: async () => ({ data: [], error: mockError }),
+      insert: async () => ({ data: null, error: mockError }),
+      upsert: async () => ({ data: null, error: mockError }),
+      delete: async () => ({ data: null, error: mockError }),
+      update: async () => ({ data: null, error: mockError }),
+      eq: () => ({ data: null, error: mockError }),
+    }),
+    auth: {
+      signInWithPassword: async () => ({ data: null, error: mockError }),
+      signOut: async () => ({ error: null }),
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+    },
+    channel: () => ({ on: () => ({ subscribe: () => {} }), subscribe: () => {} }),
+    removeChannel: () => {},
+    functions: { invoke: async () => ({ data: null, error: mockError }) },
+  }
 }

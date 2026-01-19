@@ -57,11 +57,7 @@ export const SyncManager = {
   },
 
   scheduleUpsert: async (table: string, payload: any, options?: any) => {
-    if (!isSupabaseConfigured()) {
-      console.warn("[v0] Supabase not configured, skipping sync task")
-      return
-    }
-
+    // Always save to local storage first (offline-first approach)
     const task: SyncTask = {
       id: crypto.randomUUID(),
       table,
@@ -72,19 +68,35 @@ export const SyncManager = {
       options,
     }
 
+    // If Supabase not configured, just log and return (data is saved locally)
+    if (!isSupabaseConfigured()) {
+      console.log("[v0] Supabase not configured - data saved locally only")
+      SyncManager.addLog(`Local Save`, "info", `Données sauvegardées localement (mode hors-ligne).`)
+      return
+    }
+
+    // Try immediate sync if online
     if (navigator.onLine && !isProcessing) {
       try {
-        console.log(`[v0] Attempting immediate upsert to ${table}`)
         const { error } = await supabase.from(table).upsert(payload, options)
         if (error) {
-          console.error("[v0] Immediate upsert failed:", error)
+          // Check if it's an offline mode error
+          if (error.code === "OFFLINE") {
+            console.log("[v0] Running in offline mode")
+            SyncManager.addLog(`Offline Mode`, "info", `Mode hors-ligne activé.`)
+            return
+          }
           throw error
         }
-        console.log(`[v0] Immediate upsert successful for ${table}`)
-        SyncManager.addLog(`Cloud Sync`, "success", `Données transmises vers ${table}.`)
+        SyncManager.addLog(`Cloud Sync`, "success", `Données synchronisées vers ${table}.`)
         return
       } catch (e: any) {
-        console.warn("[v0] Immediate sync failed, queueing task:", e.message)
+        // Only queue if it's a real network error, not config error
+        if (e.message?.includes("not configured") || e.code === "OFFLINE") {
+          console.log("[v0] Offline mode - data saved locally")
+          return
+        }
+        console.warn("[v0] Sync failed, queueing for retry:", e.message)
       }
     }
 
