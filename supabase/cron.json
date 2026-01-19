@@ -1,0 +1,34 @@
+{
+  "cron_jobs": [
+    {
+      "name": "sync-lottery-results-morning",
+      "schedule": "30 10 * * *",
+      "function": "sync-results",
+      "description": "Sync results after 10:00 draws (Reveil, La Matinale, etc.)"
+    },
+    {
+      "name": "sync-lottery-results-afternoon",
+      "schedule": "30 13 * * *",
+      "function": "sync-results",
+      "description": "Sync results after 13:00 draws (Etoile, Emergence, etc.)"
+    },
+    {
+      "name": "sync-lottery-results-evening-1",
+      "schedule": "30 16 * * *",
+      "function": "sync-results",
+      "description": "Sync results after 16:00 draws (Akwaba, Sika, etc.)"
+    },
+    {
+      "name": "sync-lottery-results-evening-2",
+      "schedule": "45 18 * * *",
+      "function": "sync-results",
+      "description": "Sync results after 18:15 draws (Monday Special, National, etc.)"
+    },
+    {
+      "name": "analyze-predictions-daily",
+      "schedule": "0 19 * * *",
+      "function": "analyze-prediction",
+      "description": "Analyze all pending predictions after daily draws complete"
+    }
+  ]
+}

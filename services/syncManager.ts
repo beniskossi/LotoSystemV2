@@ -35,6 +35,24 @@ export const SyncManager = {
     }
   },
 
+  getRecentLogs: (count: number = 50): SyncLog[] => {
+    try {
+      const logs = JSON.parse(localStorage.getItem(LOGS_KEY) || "[]")
+      return logs.slice(0, count)
+    } catch (e) {
+      return []
+    }
+  },
+
+  getQueueCount: (): number => {
+    try {
+      const queue = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]")
+      return queue.length
+    } catch (e) {
+      return 0
+    }
+  },
+
   saveQueue: (q: SyncTask[]) => {
     try {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(q))
