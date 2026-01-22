@@ -13,7 +13,8 @@ import {
 } from "../../services/predictionEngine"
 import type { AlgoWeights, AdaptiveRules } from "../../types"
 import { useToast } from "../ui/Toast"
-import { Sliders, Save, Scale, Activity, Gauge, AlertCircle, Cloud, CloudOff } from "lucide-react"
+import { Sliders, Save, Scale, Activity, Gauge, AlertCircle, Cloud, CloudOff, Dna, Loader2 } from "lucide-react"
+import { fetchResults } from "../../services/lotteryService"
 import { SyncManager } from "../../services/syncManager"
 import { isSupabaseConfigured } from "../../services/supabaseClient"
 
@@ -28,6 +29,12 @@ export const ExpertTuningPanel: React.FC<ExpertTuningPanelProps> = ({ selectedDr
   const [isDirty, setIsDirty] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null)
+  const [isOptimizing, setIsOptimizing] = useState(false)
+  const [optimizationResult, setOptimizationResult] = useState<{
+    bestFitness: number
+    generations: number
+    diversity: number
+  } | null>(null)
 
   useEffect(() => {
     const loadedWeights = getAlgoWeights(selectedDrawName)
