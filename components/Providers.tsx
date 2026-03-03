@@ -2,29 +2,31 @@
 
 import type React from "react"
 import { useState, useEffect } from "react"
-import { ThemeProvider } from "next-themes"
 import { GlobalErrorBoundary } from "@/components/ui/GlobalErrorBoundary"
 import { AppStateProvider } from "@/contexts/AppStateContext"
 
-export function Providers({ children }: { children: React.ReactNode }) {
-  const [mounted, setMounted] = useState(false)
-
+function ThemeScript() {
   useEffect(() => {
-    setMounted(true)
+    try {
+      const stored = localStorage.getItem("theme")
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
+      if (stored === "dark" || (!stored && prefersDark)) {
+        document.documentElement.classList.add("dark")
+      } else {
+        document.documentElement.classList.remove("dark")
+      }
+    } catch {}
   }, [])
+  return null
+}
 
+export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      disableTransitionOnChange
-      enableColorScheme={false}
-      nonce={mounted ? undefined : ""}
-    >
+    <>
+      <ThemeScript />
       <AppStateProvider>
         <GlobalErrorBoundary>{children}</GlobalErrorBoundary>
       </AppStateProvider>
-    </ThemeProvider>
+    </>
   )
 }
