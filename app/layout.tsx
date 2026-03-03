@@ -2,9 +2,7 @@ import type React from "react"
 import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
-import { ThemeProvider } from "next-themes"
-import { GlobalErrorBoundary } from "@/components/ui/GlobalErrorBoundary"
-import { AppStateProvider } from "@/contexts/AppStateContext"
+import { Providers } from "@/components/Providers"
 import "./globals.css"
 
 const geist = Geist({
@@ -51,11 +49,7 @@ export default function RootLayout({
   return (
     <html lang="fr" suppressHydrationWarning>
       <body className={`${geist.variable} ${geistMono.variable} font-sans antialiased`}>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <AppStateProvider>
-            <GlobalErrorBoundary>{children}</GlobalErrorBoundary>
-          </AppStateProvider>
-        </ThemeProvider>
+        <Providers>{children}</Providers>
         <Analytics />
       </body>
     </html>
