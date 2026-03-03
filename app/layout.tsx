@@ -2,8 +2,7 @@ import type React from "react"
 import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
-import { GlobalErrorBoundary } from "@/components/ui/GlobalErrorBoundary"
-import { AppStateProvider } from "@/contexts/AppStateContext"
+import { Providers } from "@/components/Providers"
 import "./globals.css"
 
 const geist = Geist({
@@ -49,25 +48,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr" suppressHydrationWarning>
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              try {
-                if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                  document.documentElement.classList.add('dark')
-                } else {
-                  document.documentElement.classList.remove('dark')
-                }
-              } catch (e) {}
-            `,
-          }}
-        />
-      </head>
       <body className={`${geist.variable} ${geistMono.variable} font-sans antialiased`}>
-        <AppStateProvider>
-          <GlobalErrorBoundary>{children}</GlobalErrorBoundary>
-        </AppStateProvider>
+        <Providers>{children}</Providers>
         <Analytics />
       </body>
     </html>
