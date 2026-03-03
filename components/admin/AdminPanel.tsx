@@ -3,7 +3,8 @@ import { useToast } from '../ui/Toast';
 import { ExpertTuningPanel } from './ExpertTuningPanel';
 import { DataIntegrityMonitor } from './DataIntegrityMonitor';
 import { DrawManagement } from './DrawManagement';
-import { Database, Server, Copy, Lock, LogOut, ShieldAlert, Settings2, Activity, RefreshCw, Cpu, Wifi, Target, ChevronDown, BrainCircuit } from 'lucide-react';
+import { Database, Server, Copy, Lock, LogOut, ShieldAlert, Settings2, Activity, RefreshCw, Cpu, Wifi, Target, ChevronDown, BrainCircuit, Download, Upload, HardDrive, FileDown, FileUp, Trash2 } from 'lucide-react';
+import { downloadExport, downloadResultsCSV, importData, getStorageStats } from '../../services/dataExportService';
 import { checkAndSyncTodaysResults, fetchResults } from '../../services/lotteryService';
 import { authService } from '../../services/authService';
 import { SyncManager } from '../../services/syncManager';
@@ -14,7 +15,9 @@ import type { SyncLog } from '../../types';
 
 export const AdminPanel: React.FC = () => {
     const { showToast } = useToast();
-    const [activeTab, setActiveTab] = useState<'tuning' | 'integrity' | 'database' | 'management' | 'system'>('tuning');
+    const [activeTab, setActiveTab] = useState<'tuning' | 'integrity' | 'database' | 'management' | 'system' | 'data'>('tuning');
+    const [importStatus, setImportStatus] = useState<string | null>(null);
+    const [storageStats, setStorageStats] = useState<ReturnType<typeof getStorageStats> | null>(null);
     const [selectedDraw, setSelectedDraw] = useState<string>(ALL_DRAWS[0].name);
     const [syncLogs, setSyncLogs] = useState<SyncLog[]>([]);
     const [drawHealth, setDrawHealth] = useState<Record<string, { health: number, entropy: number }>>({});
@@ -209,7 +212,8 @@ END $$;
                             {id: 'tuning', label: 'Tuning', icon: <Settings2 size={14}/>},
                             {id: 'management', label: 'Gestion', icon: <Database size={14}/>},
                             {id: 'system', label: 'Status', icon: <Activity size={14}/>},
-                            {id: 'database', label: 'SQL Deploy', icon: <Cpu size={14}/>}
+                            {id: 'database', label: 'SQL Deploy', icon: <Cpu size={14}/>},
+                            {id: 'data', label: 'Backup', icon: <HardDrive size={14}/>}
                         ].map((t: any) => (
                             <button key={t.id} onClick={() => setActiveTab(t.id)} className={`px-4 py-2.5 rounded-xl text-[10px] font-black transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === t.id ? 'bg-white dark:bg-gray-700 shadow-lg text-indigo-600 dark:text-indigo-400' : 'text-gray-500 hover:text-gray-700'}`}>
                                 {t.icon} {t.label.toUpperCase()}
@@ -267,6 +271,102 @@ END $$;
                     </div>
                 )}
                 
+                {activeTab === 'data' && (
+                    <div className="space-y-6">
+                        <div className="bg-card p-8 rounded-[2.5rem] shadow-xl border border-border space-y-6">
+                            <div className="flex items-center gap-4 mb-4">
+                                <div className="p-3 bg-emerald-600 text-white rounded-2xl"><Download size={24}/></div>
+                                <div><h3 className="text-xl font-black text-foreground">Export de Donnees</h3><p className="text-xs text-muted-foreground">Telecharger une sauvegarde complete de toutes vos donnees.</p></div>
+                            </div>
+                            <div className="grid md:grid-cols-2 gap-4">
+                                <button
+                                    onClick={() => {
+                                        const stats = downloadExport();
+                                        showToast(`Export JSON: ${stats.totalPredictions} predictions, ${stats.totalResults} resultats`, "success");
+                                    }}
+                                    className="py-5 bg-emerald-600 text-white font-black rounded-3xl hover:bg-emerald-700 transition flex items-center justify-center gap-3 shadow-xl active:scale-95 uppercase tracking-widest text-xs"
+                                >
+                                    <FileDown size={18}/> Export Complet (JSON)
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        const count = downloadResultsCSV(selectedDraw);
+                                        showToast(`Export CSV: ${count} resultats pour ${selectedDraw}`, "success");
+                                    }}
+                                    className="py-5 bg-blue-600 text-white font-black rounded-3xl hover:bg-blue-700 transition flex items-center justify-center gap-3 shadow-xl active:scale-95 uppercase tracking-widest text-xs"
+                                >
+                                    <FileDown size={18}/> Export CSV ({selectedDraw})
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="bg-card p-8 rounded-[2.5rem] shadow-xl border border-border space-y-6">
+                            <div className="flex items-center gap-4 mb-4">
+                                <div className="p-3 bg-amber-600 text-white rounded-2xl"><Upload size={24}/></div>
+                                <div><h3 className="text-xl font-black text-foreground">Import de Donnees</h3><p className="text-xs text-muted-foreground">Restaurer depuis un fichier JSON exporte par LotoPro.</p></div>
+                            </div>
+                            <label className="block w-full py-5 bg-amber-600 text-white font-black rounded-3xl hover:bg-amber-700 transition text-center cursor-pointer shadow-xl active:scale-95 uppercase tracking-widest text-xs">
+                                <FileUp size={18} className="inline mr-2"/> Importer un fichier JSON
+                                <input
+                                    type="file"
+                                    accept=".json"
+                                    className="hidden"
+                                    onChange={async (e) => {
+                                        const file = e.target.files?.[0];
+                                        if (!file) return;
+                                        setImportStatus("Import en cours...");
+                                        const result = await importData(file);
+                                        if (result.success) {
+                                            setImportStatus(`Import reussi: ${result.imported} elements importes.`);
+                                            showToast(`${result.imported} elements importes avec succes`, "success");
+                                        } else {
+                                            setImportStatus(`Echec: ${result.errors.join(', ')}`);
+                                            showToast("Erreur d'import", "error");
+                                        }
+                                        e.target.value = '';
+                                    }}
+                                />
+                            </label>
+                            {importStatus && (
+                                <div className="p-4 bg-muted rounded-2xl border border-border text-sm font-bold text-foreground">{importStatus}</div>
+                            )}
+                        </div>
+
+                        <div className="bg-card p-8 rounded-[2.5rem] shadow-xl border border-border space-y-6">
+                            <div className="flex items-center gap-4 mb-4">
+                                <div className="p-3 bg-slate-600 text-white rounded-2xl"><HardDrive size={24}/></div>
+                                <div><h3 className="text-xl font-black text-foreground">Stockage Local</h3><p className="text-xs text-muted-foreground">Etat du stockage localStorage.</p></div>
+                            </div>
+                            <button
+                                onClick={() => setStorageStats(getStorageStats())}
+                                className="py-3 px-6 bg-muted text-foreground font-black rounded-2xl hover:bg-muted/80 transition text-xs uppercase tracking-widest"
+                            >
+                                Analyser le stockage
+                            </button>
+                            {storageStats && (
+                                <div className="space-y-3">
+                                    <div className="flex justify-between items-center p-4 bg-muted rounded-2xl border border-border">
+                                        <span className="text-xs font-bold text-muted-foreground">Taille totale</span>
+                                        <span className="text-sm font-black text-foreground">{storageStats.totalSize}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center p-4 bg-muted rounded-2xl border border-border">
+                                        <span className="text-xs font-bold text-muted-foreground">Cles utilisees</span>
+                                        <span className="text-sm font-black text-foreground">{storageStats.totalKeys}</span>
+                                    </div>
+                                    <div className="max-h-[200px] overflow-y-auto space-y-2">
+                                        {Object.entries(storageStats.breakdown).map(([key, size]) => (
+                                            <div key={key} className="flex justify-between items-center p-3 bg-background rounded-xl border border-border text-[10px]">
+                                                <span className="font-mono text-muted-foreground truncate max-w-[200px]">{key}</span>
+                                                <span className="font-black text-foreground">{size}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
+
                 {activeTab === 'database' && (
                     <div className="bg-white dark:bg-gray-800 p-8 rounded-[2.5rem] shadow-xl border border-gray-100 dark:border-gray-700 space-y-6">
                         <div className="flex items-center gap-4 mb-4"><div className="p-3 bg-indigo-600 text-white rounded-2xl"><Cpu size={24}/></div><div><h3 className="text-xl font-black">Nexus Core Schema v5.6</h3><p className="text-xs text-slate-500">Déployez cette architecture pour garantir l'intégrité de la fusion multidimensionnelle.</p></div></div>
