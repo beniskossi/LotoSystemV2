@@ -125,9 +125,8 @@ export const savePredictionToHistory = async (drawName: string, prediction: Pred
         suggested_numbers: prediction.suggestedNumbers,
         confidence: prediction.confidence,
         analysis: prediction.analysis,
-        is_oracle: false,
         breakdown: prediction.breakdown,
-        volatility_adjustment: prediction.volatilityAdjustment || null,
+        timestamp: new Date().toISOString(),
         created_at: new Date().toISOString()
       });
     }
@@ -146,14 +145,14 @@ export const updatePredictionFeedback = (id: string, feedback: PredictionFeedbac
       allHistory[index].feedback = feedback;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(allHistory));
       
-      // Sync feedback to Supabase
+      // Sync feedback to Supabase - use columns that exist in schema
       SyncManager.scheduleUpsert('prediction_feedback', {
-        id: crypto.randomUUID(),
         prediction_id: id,
-        matched_count: feedback.matchedNumbers?.length || 0,
-        matched_numbers: feedback.matchedNumbers || [],
+        draw_name: allHistory[index].drawName,
+        actual_hits: feedback.matchedNumbers?.length || 0,
         user_rating: feedback.userRating || null,
-        key_learning: feedback.keyLearning || '',
+        user_comment: feedback.keyLearning || '',
+        processing_status: 'completed',
         created_at: new Date().toISOString()
       });
     }
@@ -231,7 +230,8 @@ export const addToWatchlist = async (drawName: string, numbers: number[], label:
       draw_name: drawName,
       numbers,
       label,
-      active: true,
+      is_active: true,
+      alert_threshold: 0.8,
       created_at: new Date().toISOString()
     });
   } catch (e) { /* silent */ }

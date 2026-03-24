@@ -36,23 +36,40 @@ export const syncWatchlistToCloud = async () => {
   
   try {
     const localList = getWatchlist()
-    if (localList.length === 0) return
-    
     const deviceId = getDeviceId()
     
-    // Store all numbers in a single entry for this device
-    const { error } = await supabase
+    // First check if entry exists for this device
+    const { data: existing } = await supabase
       .from('user_watchlist')
-      .upsert({
-        draw_name: 'global',
-        numbers: localList,
-        label: deviceId,
-        is_active: true,
-        alert_threshold: 0.8,
-        created_at: new Date().toISOString()
-      }, { onConflict: 'label' })
+      .select('id')
+      .eq('label', deviceId)
+      .maybeSingle()
     
-    if (error) console.warn("Erreur sync watchlist", error)
+    if (existing) {
+      // Update existing entry
+      const { error } = await supabase
+        .from('user_watchlist')
+        .update({
+          numbers: localList,
+          is_active: localList.length > 0,
+        })
+        .eq('id', existing.id)
+      
+      if (error) console.warn("Erreur update watchlist", error)
+    } else if (localList.length > 0) {
+      // Insert new entry
+      const { error } = await supabase
+        .from('user_watchlist')
+        .insert({
+          draw_name: 'global',
+          numbers: localList,
+          label: deviceId,
+          is_active: true,
+          alert_threshold: 0.8,
+        })
+      
+      if (error) console.warn("Erreur insert watchlist", error)
+    }
   } catch (e) {
     console.warn("Erreur sync watchlist", e)
   }
@@ -136,14 +153,32 @@ export const saveAlgoWeights = async (weights: Record<string, number>, drawName?
   
   if (isSupabaseConfigured() && drawName) {
     try {
-      await SyncManager.scheduleUpsert('algo_weights', {
-        id: `weights_${drawName}`,
-        draw_name: drawName,
-        weights: weights,
-        performance_score: 0,
-        last_updated: new Date().toISOString(),
-        created_at: new Date().toISOString()
-      }, { onConflict: 'draw_name' })
+      // Check if exists first
+      const { data: existing } = await supabase
+        .from('algo_weights')
+        .select('id')
+        .eq('draw_name', drawName)
+        .maybeSingle()
+      
+      if (existing) {
+        await supabase
+          .from('algo_weights')
+          .update({
+            weights: weights,
+            last_updated: new Date().toISOString(),
+          })
+          .eq('id', existing.id)
+      } else {
+        await supabase
+          .from('algo_weights')
+          .insert({
+            draw_name: drawName,
+            weights: weights,
+            performance_score: 0,
+            last_updated: new Date().toISOString(),
+            created_at: new Date().toISOString()
+          })
+      }
     } catch (e) {
       console.warn("Error saving algo weights to Supabase", e)
     }
