@@ -51,6 +51,10 @@ export const DrawManagement: React.FC<DrawManagementProps> = ({ drawName }) => {
 
   const [bulkData, setBulkData] = useState<string>("")
   const [isImporting, setIsImporting] = useState(false)
+  const [importProgress, setImportProgress] = useState(0)
+  const [parsedPreview, setParsedPreview] = useState<Array<{ row: any; valid: boolean; error?: string }>>([])
+  const [importStats, setImportStats] = useState<{ imported: number; errors: number } | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     resetForm()
@@ -169,41 +173,90 @@ export const DrawManagement: React.FC<DrawManagementProps> = ({ drawName }) => {
     }
   }
 
-  const handleBulkImport = async () => {
-    if (!bulkData.trim()) return
-    setIsImporting(true)
+  const parseAndValidate = (raw: string): Array<{ row: any; valid: boolean; error?: string }> => {
+    let rows: any[] = []
     try {
-      // Tentative parsing JSON
-      let parsedData
-      try {
-        parsedData = JSON.parse(bulkData)
-        if (!Array.isArray(parsedData)) parsedData = [parsedData]
-      } catch (e) {
-        // Tentative parsing CSV simple: date,n1,n2,n3,n4,n5,m1,m2,m3,m4,m5
-        const rows = bulkData.split("\n")
-        parsedData = rows
-          .map((r) => {
-            const parts = r.split(",")
-            if (parts.length < 6) return null
-            return {
-              date: parts[0],
-              gagnants: parts.slice(1, 6).map(Number),
-              machine: parts.slice(6, 11).map(Number),
-            }
-          })
-          .filter((x) => x !== null)
+      const json = JSON.parse(raw)
+      rows = Array.isArray(json) ? json : [json]
+    } catch {
+      // CSV: date,g1,g2,g3,g4,g5[,m1,m2,m3,m4,m5]
+      rows = raw
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#") && !line.toLowerCase().startsWith("date"))
+        .map((line) => {
+          const parts = line.split(/[,;]/).map((p) => p.trim())
+          if (parts.length < 6) return null
+          return {
+            date: parts[0],
+            gagnants: parts.slice(1, 6).map(Number),
+            machine: parts.length >= 11 ? parts.slice(6, 11).map(Number) : undefined,
+          }
+        })
+        .filter(Boolean)
+    }
+
+    return rows.map((row) => {
+      if (!row) return { row, valid: false, error: "Ligne vide ou invalide" }
+      const g = row.gagnants
+      if (!Array.isArray(g) || g.length !== 5) return { row, valid: false, error: "5 numeros gagnants requis" }
+      if (g.some((n: number) => isNaN(n) || n < 1 || n > 90)) return { row, valid: false, error: "Numeros hors intervalle 1-90" }
+      if (new Set(g).size !== 5) return { row, valid: false, error: "Numeros dupliques" }
+      if (!row.date) return { row, valid: false, error: "Date manquante" }
+      return { row, valid: true }
+    })
+  }
+
+  const handleTextChange = (val: string) => {
+    setBulkData(val)
+    setImportStats(null)
+    if (val.trim().length > 10) {
+      try { setParsedPreview(parseAndValidate(val)) } catch { setParsedPreview([]) }
+    } else {
+      setParsedPreview([])
+    }
+  }
+
+  const handleFileUpload = (file: File) => {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      const content = e.target?.result as string
+      setBulkData(content)
+      setImportStats(null)
+      try { setParsedPreview(parseAndValidate(content)) } catch { setParsedPreview([]) }
+    }
+    reader.readAsText(file)
+  }
+
+  const handleBulkImport = async () => {
+    const validated = parseAndValidate(bulkData)
+    const valid = validated.filter((v) => v.valid).map((v) => v.row)
+    if (valid.length === 0) {
+      showToast("Aucune ligne valide a importer.", "error")
+      return
+    }
+    setIsImporting(true)
+    setImportProgress(0)
+    setImportStats(null)
+    try {
+      const chunkSize = 50
+      let imported = 0
+      for (let i = 0; i < valid.length; i += chunkSize) {
+        const chunk = valid.slice(i, i + chunkSize)
+        await bulkAddResults(drawName, chunk)
+        imported += chunk.length
+        setImportProgress(Math.round((imported / valid.length) * 100))
       }
-
-      if (parsedData.length === 0) throw new Error("Format d'importation non reconnu.")
-
-      await bulkAddResults(drawName, parsedData)
-      showToast(`${parsedData.length} résultats importés !`, "success")
+      setImportStats({ imported, errors: validated.length - valid.length })
+      showToast(`${imported} resultats importes avec succes !`, "success")
       setBulkData("")
+      setParsedPreview([])
       loadData()
     } catch (e: any) {
-      showToast(`Échec Import : ${e.message}`, "error")
+      showToast(`Echec import : ${e.message}`, "error")
     } finally {
       setIsImporting(false)
+      setImportProgress(0)
     }
   }
 
@@ -396,36 +449,162 @@ export const DrawManagement: React.FC<DrawManagementProps> = ({ drawName }) => {
           </div>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-slate-200 dark:border-slate-700 shadow-xl animate-slide-up">
-          <div className="flex justify-between items-center mb-8">
-            <h3 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3 tracking-tighter">
+        <div className="space-y-6 animate-slide-up">
+          {/* Header card */}
+          <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-slate-200 dark:border-slate-700 shadow-xl">
+            <h3 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3 tracking-tighter mb-2">
               <Upload className="text-indigo-600" /> Importation de Masse
             </h3>
+            <p className="text-xs text-slate-500 font-medium leading-relaxed">
+              Formats acceptes: <span className="font-black text-indigo-500">JSON</span> (tableau d'objets) ou <span className="font-black text-indigo-500">CSV</span> (Date,G1,G2,G3,G4,G5,M1,M2,M3,M4,M5). La validation est effectuee ligne par ligne avant l'import.
+            </p>
           </div>
-          <p className="text-sm text-slate-500 mb-6 font-medium italic leading-relaxed">
-            Collez vos données au format JSON (tableau d'objets) ou CSV (Date,G1,G2,G3,G4,G5,M1,M2,M3,M4,M5). Nexus
-            validera chaque ligne avant synchronisation.
-          </p>
-          <textarea
-            value={bulkData}
-            onChange={(e) => setBulkData(e.target.value)}
-            placeholder='[{"date":"12/12/2024","gagnants":[1,2,3,4,5],"machine":[6,7,8,9,10]}]'
-            className="w-full h-64 p-6 bg-slate-50 dark:bg-slate-950 rounded-[2rem] border-2 border-dashed border-slate-200 dark:border-slate-800 font-mono text-xs outline-none focus:border-indigo-500 transition-all mb-8"
-          />
+
+          {/* Upload zone */}
+          <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-slate-200 dark:border-slate-700 shadow-xl">
+            <div className="grid md:grid-cols-2 gap-6 mb-6">
+              {/* File upload */}
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) handleFileUpload(f) }}
+                className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-indigo-200 dark:border-indigo-900 rounded-3xl cursor-pointer hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all group"
+              >
+                <div className="p-4 bg-indigo-100 dark:bg-indigo-900/40 rounded-2xl group-hover:bg-indigo-200 transition">
+                  <Upload size={28} className="text-indigo-600" />
+                </div>
+                <div className="text-center">
+                  <p className="font-black text-slate-700 dark:text-white text-sm">Glisser un fichier ici</p>
+                  <p className="text-xs text-slate-400 mt-1">ou cliquer pour parcourir (.json, .csv, .txt)</p>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,.csv,.txt"
+                  className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFileUpload(f); e.target.value = "" }}
+                />
+              </div>
+
+              {/* Format examples */}
+              <div className="space-y-3">
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Exemples de format</p>
+                <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-700">
+                  <p className="text-[9px] font-black uppercase text-emerald-500 mb-2">CSV</p>
+                  <code className="text-[10px] text-slate-600 dark:text-slate-300 font-mono leading-relaxed block">
+                    12/12/2024,5,14,27,43,68,3,11,22,55,77<br />
+                    13/12/2024,8,19,30,51,72
+                  </code>
+                </div>
+                <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-700">
+                  <p className="text-[9px] font-black uppercase text-indigo-500 mb-2">JSON</p>
+                  <code className="text-[10px] text-slate-600 dark:text-slate-300 font-mono leading-relaxed block">
+                    {`[{"date":"12/12/2024","gagnants":[5,14,27,43,68]}]`}
+                  </code>
+                </div>
+              </div>
+            </div>
+
+            {/* Textarea */}
+            <textarea
+              value={bulkData}
+              onChange={(e) => handleTextChange(e.target.value)}
+              placeholder="Ou collez directement vos donnees ici..."
+              className="w-full h-40 p-5 bg-slate-50 dark:bg-slate-950 rounded-2xl border-2 border-slate-200 dark:border-slate-800 font-mono text-xs outline-none focus:border-indigo-500 transition-all resize-none"
+            />
+          </div>
+
+          {/* Preview table */}
+          {parsedPreview.length > 0 && (
+            <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden">
+              <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+                <div>
+                  <h4 className="font-black text-slate-800 dark:text-white flex items-center gap-2">
+                    <LayoutGrid size={16} className="text-indigo-500" /> Apercu des donnees ({parsedPreview.length} lignes)
+                  </h4>
+                  <div className="flex gap-4 mt-1">
+                    <span className="text-[10px] font-black text-emerald-500">{parsedPreview.filter(r => r.valid).length} valides</span>
+                    <span className="text-[10px] font-black text-red-400">{parsedPreview.filter(r => !r.valid).length} erreurs</span>
+                  </div>
+                </div>
+              </div>
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-50 dark:divide-slate-700/50">
+                {parsedPreview.slice(0, 50).map((item, i) => (
+                  <div key={i} className={`px-6 py-3 flex items-center gap-4 text-xs ${item.valid ? "hover:bg-slate-50 dark:hover:bg-slate-900/30" : "bg-red-50 dark:bg-red-900/10"}`}>
+                    <span className="w-6 text-slate-400 font-mono text-[10px]">{i + 1}</span>
+                    <div className={`w-2 h-2 rounded-full flex-shrink-0 ${item.valid ? "bg-emerald-400" : "bg-red-400"}`} />
+                    {item.valid ? (
+                      <>
+                        <span className="font-black text-slate-600 dark:text-slate-300 w-24 flex-shrink-0">{item.row.date}</span>
+                        <div className="flex gap-1">
+                          {item.row.gagnants?.map((n: number, j: number) => (
+                            <span key={j} className="w-7 h-7 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 rounded-lg flex items-center justify-center font-black text-[10px]">{n}</span>
+                          ))}
+                        </div>
+                        {item.row.machine?.length === 5 && (
+                          <div className="flex gap-1 opacity-60">
+                            {item.row.machine.map((n: number, j: number) => (
+                              <span key={j} className="w-6 h-6 bg-slate-100 dark:bg-slate-700 rounded-md flex items-center justify-center font-bold text-[9px] text-slate-500">{n}</span>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-red-500 font-bold">{item.error} — {JSON.stringify(item.row).slice(0, 60)}</span>
+                    )}
+                  </div>
+                ))}
+                {parsedPreview.length > 50 && (
+                  <div className="px-6 py-3 text-center text-[10px] text-slate-400 font-bold">
+                    + {parsedPreview.length - 50} lignes supplementaires non affichees
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Progress bar */}
+          {isImporting && (
+            <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-200 dark:border-slate-700">
+              <div className="flex justify-between mb-2">
+                <span className="text-xs font-black text-slate-600 dark:text-slate-300">Import en cours...</span>
+                <span className="text-xs font-black text-indigo-600">{importProgress}%</span>
+              </div>
+              <div className="w-full h-3 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-indigo-600 rounded-full transition-all duration-300"
+                  style={{ width: `${importProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Success stats */}
+          {importStats && (
+            <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 p-6 rounded-3xl flex items-center gap-4">
+              <div className="p-3 bg-emerald-500 text-white rounded-2xl"><Save size={20} /></div>
+              <div>
+                <p className="font-black text-emerald-700 dark:text-emerald-300">{importStats.imported} resultats importes avec succes</p>
+                {importStats.errors > 0 && <p className="text-xs text-red-500 font-bold mt-0.5">{importStats.errors} lignes ignorees (erreurs de validation)</p>}
+              </div>
+            </div>
+          )}
+
+          {/* Actions */}
           <div className="flex justify-end gap-4">
             <button
-              onClick={() => setBulkData("")}
-              className="px-6 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest hover:text-slate-600"
+              onClick={() => { setBulkData(""); setParsedPreview([]); setImportStats(null) }}
+              className="px-6 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest hover:text-slate-600 transition"
             >
               Vider
             </button>
             <button
               onClick={handleBulkImport}
-              disabled={isImporting || !bulkData.trim()}
+              disabled={isImporting || parsedPreview.filter(r => r.valid).length === 0}
               className="px-10 py-4 bg-indigo-600 text-white font-black rounded-3xl shadow-xl transition transform active:scale-95 disabled:opacity-50 flex items-center gap-3 uppercase text-[10px] tracking-widest"
             >
               {isImporting ? <RotateCcw className="animate-spin" size={14} /> : <Save size={14} />}
-              Lancer l'injection Master
+              Importer {parsedPreview.filter(r => r.valid).length > 0 ? `${parsedPreview.filter(r => r.valid).length} resultats` : ""}
             </button>
           </div>
         </div>
