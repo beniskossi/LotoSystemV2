@@ -29,6 +29,7 @@ export const getWatchlist = (): number[] => {
 
 /**
  * Synchronise la Watchlist vers Supabase (public access, no auth required)
+ * Uses label field to store device ID for filtering
  */
 export const syncWatchlistToCloud = async () => {
   if (!isSupabaseConfigured()) return
@@ -39,18 +40,19 @@ export const syncWatchlistToCloud = async () => {
     
     const deviceId = getDeviceId()
     
-    // Upsert each number as a watchlist entry
-    for (const num of localList) {
-      await SyncManager.scheduleUpsert('user_watchlist', {
-        id: `${deviceId}_${num}`,
+    // Store all numbers in a single entry for this device
+    const { error } = await supabase
+      .from('user_watchlist')
+      .upsert({
         draw_name: 'global',
-        numbers: [num],
-        label: `Numero ${num}`,
+        numbers: localList,
+        label: deviceId,
         is_active: true,
         alert_threshold: 0.8,
         created_at: new Date().toISOString()
-      }, { onConflict: 'id' })
-    }
+      }, { onConflict: 'label' })
+    
+    if (error) console.warn("Erreur sync watchlist", error)
   } catch (e) {
     console.warn("Erreur sync watchlist", e)
   }
@@ -58,6 +60,7 @@ export const syncWatchlistToCloud = async () => {
 
 /**
  * Fetch watchlist from Supabase and merge with local
+ * Uses label field to identify device entries
  */
 export const syncWatchlistFromCloud = async (): Promise<number[]> => {
   if (!isSupabaseConfigured()) return getWatchlist()
@@ -69,17 +72,13 @@ export const syncWatchlistFromCloud = async (): Promise<number[]> => {
       .from('user_watchlist')
       .select('numbers')
       .eq('is_active', true)
-      .like('id', `${deviceId}%`)
+      .eq('label', deviceId)
+      .maybeSingle()
     
     if (error || !data) return getWatchlist()
     
-    // Extract all numbers from cloud entries
-    const cloudNumbers: number[] = []
-    for (const row of data) {
-      if (Array.isArray(row.numbers)) {
-        cloudNumbers.push(...row.numbers)
-      }
-    }
+    // Extract numbers from cloud entry
+    const cloudNumbers: number[] = Array.isArray(data.numbers) ? data.numbers : []
     
     // Merge with local
     const localList = getWatchlist()
@@ -99,19 +98,8 @@ export const addToWatchlist = (number: number): boolean => {
   const updated = [...list, number].sort((a, b) => a - b)
   localStorage.setItem(WATCHLIST_KEY, JSON.stringify(updated))
 
-  // Sync to Supabase
-  if (isSupabaseConfigured()) {
-    const deviceId = getDeviceId()
-    SyncManager.scheduleUpsert('user_watchlist', {
-      id: `${deviceId}_${number}`,
-      draw_name: 'global',
-      numbers: [number],
-      label: `Numero ${number}`,
-      is_active: true,
-      alert_threshold: 0.8,
-      created_at: new Date().toISOString()
-    }, { onConflict: 'id' })
-  }
+  // Sync full list to Supabase
+  syncWatchlistToCloud()
   
   return true
 }
@@ -121,16 +109,8 @@ export const removeFromWatchlist = (number: number): void => {
   const updated = list.filter((n) => n !== number)
   localStorage.setItem(WATCHLIST_KEY, JSON.stringify(updated))
 
-  // Mark as inactive in Supabase
-  if (isSupabaseConfigured()) {
-    const deviceId = getDeviceId()
-    supabase
-      .from('user_watchlist')
-      .update({ is_active: false })
-      .eq('id', `${deviceId}_${number}`)
-      .then(() => {})
-      .catch(() => {})
-  }
+  // Sync updated list to Supabase
+  syncWatchlistToCloud()
 }
 
 export const isInWatchlist = (number: number): boolean => {
