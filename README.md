@@ -28,13 +28,13 @@
 ## 📦 Installation
 
 ### Prérequis
-```bash
+\`\`\`bash
 Node.js 18+ 
 pnpm (recommandé) ou npm
-```
+\`\`\`
 
 ### Configuration
-```bash
+\`\`\`bash
 # Cloner le repo
 git clone https://github.com/beniskossi/LotoSystemV2.git
 cd LotoSystemV2
@@ -44,20 +44,20 @@ pnpm install
 
 # Configurer les variables d'environnement
 cp .env.example .env.local
-```
+\`\`\`
 
 ### Variables d'Environnement
-```env
+\`\`\`env
 # Supabase (REQUIS)
 NEXT_PUBLIC_SUPABASE_URL=https://votre-projet.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=votre-cle-anonyme
 
 # Développement (OPTIONNEL)
 NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL=http://localhost:3000
-```
+\`\`\`
 
 ### Lancer en Local
-```bash
+\`\`\`bash
 # Mode développement
 pnpm dev
 
@@ -66,7 +66,7 @@ pnpm build
 
 # Démarrer en production
 pnpm start
-```
+\`\`\`
 
 ## 🗄️ Configuration Base de Données
 
@@ -76,7 +76,7 @@ pnpm start
 3. Copier l'URL et la clé anonyme
 
 ### 2. Exécuter les Scripts SQL (dans l'ordre)
-```sql
+\`\`\`sql
 -- 1. Créer les tables
 scripts/01_create_tables.sql
 
@@ -88,10 +88,10 @@ scripts/03_realtime_config.sql
 
 -- 4. Données de test (optionnel)
 scripts/04_seed_data.sql
-```
+\`\`\`
 
 ### 3. Vérification
-```sql
+\`\`\`sql
 -- Vérifier les tables
 SELECT table_name FROM information_schema.tables 
 WHERE table_schema = 'public';
@@ -99,11 +99,11 @@ WHERE table_schema = 'public';
 -- Vérifier les politiques RLS
 SELECT tablename, policyname FROM pg_policies 
 WHERE schemaname = 'public';
-```
+\`\`\`
 
 ## 🎨 Structure du Projet
 
-```
+\`\`\`
 LotoSystemV2/
 ├── app/                      # Next.js App Router
 │   ├── page.tsx             # Page principale
@@ -126,7 +126,7 @@ LotoSystemV2/
 ├── scripts/                # Scripts SQL et Python
 ├── lib/                    # Utilitaires
 └── types.ts                # Types TypeScript
-```
+\`\`\`
 
 ## 📱 Fonctionnalités Détaillées
 
@@ -163,38 +163,38 @@ LotoSystemV2/
 ## 🔧 API Endpoints
 
 ### Tirages
-```typescript
+\`\`\`typescript
 GET  /api/draws/[name]          # Récupérer les tirages
 POST /api/draws/[name]          # Ajouter un tirage
 DELETE /api/draws/[name]        # Supprimer un tirage
 
 POST /api/draws/fetch-external  # Sync API externe
 POST /api/draws/bulk-import     # Import massif
-```
+\`\`\`
 
 ### Prédictions
-```typescript
+\`\`\`typescript
 GET  /api/predictions           # Lister les prédictions
 POST /api/predictions           # Créer une prédiction
-```
+\`\`\`
 
 ### Analytics
-```typescript
+\`\`\`typescript
 POST /api/analytics/advanced    # Analyses Python
 GET  /api/health               # Health check
-```
+\`\`\`
 
 ### Externe
-```typescript
+\`\`\`typescript
 GET /api/lottery/fetch-all      # Tous les résultats
 GET /api/lottery/fetch-results  # Par mois
-```
+\`\`\`
 
 ## 🎨 Personnalisation
 
 ### Thèmes
 Modifiez `app/globals.css` pour personnaliser les couleurs:
-```css
+\`\`\`css
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.15 0 0);
@@ -205,10 +205,10 @@ Modifiez `app/globals.css` pour personnaliser les couleurs:
   --background: oklch(0.15 0 0);
   --foreground: oklch(0.95 0 0);
 }
-```
+\`\`\`
 
 ### Couleurs de Boules
-```css
+\`\`\`css
 @theme {
   --color-num-white: oklch(1 0 0);
   --color-num-blue: oklch(0.55 0.2 250);
@@ -216,7 +216,7 @@ Modifiez `app/globals.css` pour personnaliser les couleurs:
   --color-num-green: oklch(0.65 0.2 140);
   --color-num-yellow: oklch(0.8 0.2 90);
 }
-```
+\`\`\`
 
 ## 🐛 Debugging
 
@@ -228,11 +228,11 @@ L'application utilise `console.log("[v0] ...")` pour tracer:
 - État de la connexion
 
 ### Mode Debug
-```typescript
+\`\`\`typescript
 // Dans les composants
 console.log("[v0] Component mounted:", componentName)
 console.log("[v0] State updated:", newState)
-```
+\`\`\`
 
 ## 🚀 Déploiement
 
@@ -242,13 +242,13 @@ console.log("[v0] State updated:", newState)
 3. Déployer automatiquement
 
 ### Configuration Build
-```json
+\`\`\`json
 {
   "buildCommand": "pnpm run build",
   "outputDirectory": ".next",
   "installCommand": "pnpm install"
 }
-```
+\`\`\`
 
 ## 📚 Documentation Complète
 

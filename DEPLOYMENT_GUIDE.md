@@ -23,14 +23,14 @@
 
 ## 📦 Variables d'Environnement Requises
 
-```env
+\`\`\`env
 # Supabase (REQUIS)
 NEXT_PUBLIC_SUPABASE_URL=https://votre-projet.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=votre-cle-anonyme
 
 # Développement (OPTIONNEL)
 NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL=http://localhost:3000
-```
+\`\`\`
 
 ## 🗄️ Configuration Base de Données
 
@@ -41,7 +41,7 @@ NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL=http://localhost:3000
 4. `scripts/04_seed_data.sql` - Données de test (optionnel)
 
 ### Vérification de la Configuration
-```sql
+\`\`\`sql
 -- Vérifier que les tables existent
 SELECT table_name FROM information_schema.tables 
 WHERE table_schema = 'public';
@@ -52,12 +52,12 @@ WHERE schemaname = 'public';
 
 -- Vérifier Realtime
 SELECT * FROM realtime.subscription;
-```
+\`\`\`
 
 ## 🚀 Déploiement sur Vercel
 
 ### 1. Configuration du Projet
-```bash
+\`\`\`bash
 # Build command (déjà configuré dans package.json)
 pnpm run build
 
@@ -66,7 +66,7 @@ pnpm run build
 
 # Install command
 pnpm install
-```
+\`\`\`
 
 ### 2. Variables d'Environnement Vercel
 Ajouter dans le dashboard Vercel :
@@ -74,7 +74,7 @@ Ajouter dans le dashboard Vercel :
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
 ### 3. Commandes de Build
-```json
+\`\`\`json
 {
   "scripts": {
     "dev": "next dev --webpack",
@@ -83,7 +83,7 @@ Ajouter dans le dashboard Vercel :
     "lint": "next lint"
   }
 }
-```
+\`\`\`
 
 ## 🔧 Résolution de Problèmes Courants
 
@@ -129,7 +129,7 @@ L'application supporte 3 modes:
 
 ### Couleurs Personnalisées
 Définies dans `app/globals.css`:
-```css
+\`\`\`css
 @theme {
   --color-num-white: oklch(1 0 0);
   --color-num-blue: oklch(0.55 0.2 250);
@@ -137,7 +137,7 @@ Définies dans `app/globals.css`:
   --color-num-green: oklch(0.65 0.2 140);
   --color-num-yellow: oklch(0.8 0.2 90);
 }
-```
+\`\`\`
 
 ## 📱 PWA Configuration
 
@@ -212,6 +212,6 @@ Pour toute question ou problème:
 **Version**: 6.2.0  
 **Date**: Janvier 2025  
 **Auteur**: LotoPro Engineering Team
-```
+\`\`\`
 
-```typescript file="" isHidden
+\`\`\`typescript file="" isHidden

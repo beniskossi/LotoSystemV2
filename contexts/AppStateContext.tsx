@@ -6,6 +6,7 @@ import { ALL_DRAWS } from "@/constants"
 import { LotteryService } from "@/services/lotteryService"
 import { SyncManager } from "@/services/syncManager"
 import { UserPreferencesService } from "@/services/userPreferencesService"
+import { syncPredictionsFromCloud } from "@/services/predictionHistoryService"
 
 interface AppState {
   // Draw selection
@@ -58,27 +59,40 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [syncLogs, setSyncLogs] = useState<SyncLog[]>([])
   const [isComputing, setIsComputing] = useState(false)
 
-  // Initialize from localStorage on mount
+  // Initialize from localStorage on mount + sync from cloud
   useEffect(() => {
-    console.log("[v0] AppStateContext: Initializing state from localStorage")
+    const initializeApp = async () => {
+      // Load local state
+      const savedTheme = localStorage.getItem("theme") || "system"
+      setThemeState(savedTheme)
 
-    const savedTheme = localStorage.getItem("theme") || "system"
-    setThemeState(savedTheme)
-
-    const savedViewMode = localStorage.getItem("viewMode") as "home" | "admin" | "lab" | null
-    if (savedViewMode) {
-      setViewModeState(savedViewMode)
-    }
-
-    const savedDrawName = localStorage.getItem("selectedDraw")
-    if (savedDrawName) {
-      const draw = ALL_DRAWS.find((d) => d.name === savedDrawName)
-      if (draw) {
-        setSelectedDrawState(draw)
+      const savedViewMode = localStorage.getItem("viewMode") as "home" | "admin" | "lab" | null
+      if (savedViewMode) {
+        setViewModeState(savedViewMode)
       }
-    } else {
-      setSelectedDrawState(ALL_DRAWS[0])
+
+      const savedDrawName = localStorage.getItem("selectedDraw")
+      if (savedDrawName) {
+        const draw = ALL_DRAWS.find((d) => d.name === savedDrawName)
+        if (draw) {
+          setSelectedDrawState(draw)
+        }
+      } else {
+        setSelectedDrawState(ALL_DRAWS[0])
+      }
+
+      // Sync from cloud (non-blocking)
+      try {
+        await Promise.all([
+          UserPreferencesService.syncWatchlistFromCloud(),
+          syncPredictionsFromCloud(),
+        ])
+      } catch (e) {
+        // Silent - offline mode is fine
+      }
     }
+
+    initializeApp()
   }, [])
 
   // Persist theme changes
