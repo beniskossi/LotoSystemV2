@@ -21,21 +21,26 @@ export const MathTab: React.FC<MathTabProps> = ({ drawName }) => {
   const [report, setReport] = useState<MathAnalysisReport | null>(null);
   const [shadows, setShadows] = useState<ShadowNumbers | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
+    setError(null);
     const load = async () => {
         try {
-            const [analysis, { data: results }] = await Promise.all([
-                fetchMathAnalysis(drawName),
-                fetchResults(drawName)
-            ]);
+            const { data: results } = await fetchResults(drawName);
+            if (results.length === 0) {
+                setError("Aucune donnee disponible pour ce tirage. Veuillez synchroniser les resultats.");
+                setLoading(false);
+                return;
+            }
+            const analysis = await fetchMathAnalysis(drawName);
             setReport(analysis);
             if (results.length > 0) {
                 setShadows(calculateShadowNumbers(results[0]));
             }
-        } catch(e) {
-            console.error(e);
+        } catch(e: any) {
+            setError(e?.message || "Erreur lors du chargement des analyses.");
         } finally {
             setLoading(false);
         }
@@ -43,7 +48,17 @@ export const MathTab: React.FC<MathTabProps> = ({ drawName }) => {
     load();
   }, [drawName]);
 
-  if (loading || !report) return <StatsSkeleton />;
+  if (loading) return <StatsSkeleton />;
+
+  if (error || !report) {
+    return (
+      <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-3xl p-8 text-center">
+        <Info className="mx-auto mb-4 text-amber-500" size={48} />
+        <h3 className="text-lg font-black text-amber-700 dark:text-amber-300 mb-2">Donnees Insuffisantes</h3>
+        <p className="text-sm text-amber-600 dark:text-amber-400">{error || "Veuillez importer ou synchroniser les resultats pour ce tirage."}</p>
+      </div>
+    );
+  }
 
   const parityData = [
       { name: 'Pairs', value: report.parity.even },
