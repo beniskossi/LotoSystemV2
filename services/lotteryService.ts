@@ -226,25 +226,41 @@ export const checkAndSyncTodaysResults = async (force = false) => {
   const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"]
   const today = days[new Date().getDay()]
   const schedule = DRAW_SCHEDULE[today] || {}
+  const todaysDrawNames = new Set(Object.values(schedule))
 
-  console.log(`[v0] Syncing draws for ${today}:`, Object.values(schedule))
+  console.log(`[v0] Syncing real draws for ${today}:`, Array.from(todaysDrawNames))
 
   let successCount = 0
   let errorCount = 0
 
-  for (const name of Object.values(schedule)) {
-    try {
-      const res = await ExternalProviderService.fetchLatestResults(name)
-      console.log(`[v0] Fetched ${res.length} results for ${name}`)
+  try {
+    // Une seule requête mensuelle pour tous les tirages du jour
+    const allResults = await ExternalProviderService.fetchAllResultsByMonth()
+    const byDraw = new Map<string, Omit<DrawResult, "id">[]>()
 
-      for (const r of res) {
-        await addResult(name, r)
-        successCount++
-      }
-    } catch (e) {
-      console.error(`[v0] Failed to sync ${name}:`, e)
-      errorCount++
+    for (const r of allResults) {
+      if (!todaysDrawNames.has(r.drawName)) continue
+      const arr = byDraw.get(r.drawName) || []
+      const { drawName: _dn, ...rest } = r
+      arr.push(rest)
+      byDraw.set(r.drawName, arr)
     }
+
+    for (const [name, results] of byDraw.entries()) {
+      console.log(`[v0] Real results for ${name}: ${results.length}`)
+      for (const r of results) {
+        try {
+          await addResult(name, r)
+          successCount++
+        } catch (e) {
+          console.error(`[v0] Failed to add ${name}:`, e)
+          errorCount++
+        }
+      }
+    }
+  } catch (e) {
+    console.error("[v0] Sync failed:", e)
+    errorCount++
   }
 
   console.log(`[v0] Sync complete - Success: ${successCount}, Errors: ${errorCount}`)

@@ -53,16 +53,24 @@ export const DRAW_SCHEDULE: DrawSchedule = {
 }
 
 /**
+ * Résultat enrichi avec le nom du tirage (interne au service)
+ */
+export interface ExternalDrawResult extends Omit<DrawResult, "id"> {
+  drawName: string
+}
+
+/**
  * Service d'interface avec l'API officielle Loto Bonheur (via Next.js API Route).
+ * NE GÉNÈRE JAMAIS DE NUMÉROS ALÉATOIRES — UNIQUEMENT LES VRAIS RÉSULTATS OFFICIELS.
  */
 export const ExternalProviderService = {
   /**
-   * Récupère les résultats pour un mois spécifique via Next.js API route
+   * Récupère TOUS les résultats officiels d'un mois, taggés par drawName.
    */
-  fetchResultsByMonth: async (month?: string): Promise<Omit<DrawResult, "id">[]> => {
-    console.log("[v0] Fetching results by month:", month)
+  fetchAllResultsByMonth: async (month?: string): Promise<ExternalDrawResult[]> => {
+    console.log("[v0] Fetching real results by month:", month)
 
-    if (!navigator.onLine) {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
       console.warn("[v0] Offline, skipping fetch")
       return []
     }
@@ -89,9 +97,7 @@ export const ExternalProviderService = {
 
       const response = await fetch("/api/lottery/fetch-results", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ month: monthParam }),
       })
 
@@ -107,14 +113,15 @@ export const ExternalProviderService = {
         return []
       }
 
-      console.log("[v0] Received weeks:", resultsData.drawsResultsWeekly?.length)
-
       const drawsResultsWeekly = resultsData.drawsResultsWeekly || []
-      const results: Omit<DrawResult, "id">[] = []
+      const results: ExternalDrawResult[] = []
 
-      const validDrawNames = new Set<string>()
+      // Carte: nom officiel canonique → nom utilisé dans l'app (préserve la casse)
+      const canonicalNames = new Map<string, string>()
       Object.values(DRAW_SCHEDULE).forEach((day) => {
-        Object.values(day).forEach((drawName) => validDrawNames.add(drawName.toUpperCase()))
+        Object.values(day).forEach((drawName) => {
+          canonicalNames.set(drawName.toUpperCase(), drawName)
+        })
       })
 
       for (const week of drawsResultsWeekly) {
@@ -122,44 +129,54 @@ export const ExternalProviderService = {
 
         for (const dailyResult of week.drawResultsDaily || []) {
           const rawDateStr = dailyResult.date
-          const dateMatch = rawDateStr.match(/(\d{2})\/(\d{2})/)
-          if (!dateMatch) {
-            console.warn("[v0] Invalid date format:", rawDateStr)
-            continue
-          }
+          const dateMatch = rawDateStr?.match(/(\d{2})\/(\d{2})/)
+          if (!dateMatch) continue
 
           const isoDate = `${year}-${dateMatch[2]}-${dateMatch[1]}`
 
           for (const draw of dailyResult.drawResults?.standardDraws || []) {
-            const apiDrawName = (draw.drawName || "").trim().toUpperCase()
+            const apiDrawNameRaw = (draw.drawName || "").trim()
+            const apiDrawName = apiDrawNameRaw.toUpperCase()
 
-            const isValidDraw = Array.from(validDrawNames).some(
-              (validName) => apiDrawName === validName || apiDrawName.startsWith(validName),
-            )
-
-            if (!isValidDraw || !draw.winningNumbers || draw.winningNumbers.includes("..")) {
-              continue
+            // Trouver la correspondance canonique
+            let matchedCanonical: string | null = null
+            for (const [upper, original] of canonicalNames) {
+              if (apiDrawName === upper || apiDrawName.startsWith(upper)) {
+                matchedCanonical = original
+                break
+              }
             }
+
+            if (!matchedCanonical) continue
+            if (!draw.winningNumbers || draw.winningNumbers.includes("..")) continue
 
             const winningNumbers = (draw.winningNumbers.match(/\d+/g) || []).map(Number).slice(0, 5)
             const machineNumbers = (draw.machineNumbers?.match(/\d+/g) || []).map(Number).slice(0, 5)
 
-            if (winningNumbers.length === 5) {
-              results.push({
-                date: ExternalProviderService.formatIsoToDisplay(isoDate),
-                gagnants: winningNumbers,
-                machine: machineNumbers.length === 5 ? machineNumbers : undefined,
-                version: 1,
-              })
-              console.log("[v0] Added result for", apiDrawName, "on", isoDate)
-            } else {
-              console.warn("[v0] Incomplete data for", apiDrawName, ":", winningNumbers)
+            // Validation stricte: 5 numéros entre 1 et 90
+            const validWinning =
+              winningNumbers.length === 5 && winningNumbers.every((n) => Number.isInteger(n) && n >= 1 && n <= 90)
+
+            if (!validWinning) {
+              console.warn("[v0] Invalid winning numbers for", apiDrawNameRaw, winningNumbers)
+              continue
             }
+
+            const validMachine =
+              machineNumbers.length === 5 && machineNumbers.every((n) => Number.isInteger(n) && n >= 1 && n <= 90)
+
+            results.push({
+              drawName: matchedCanonical,
+              date: ExternalProviderService.formatIsoToDisplay(isoDate),
+              gagnants: winningNumbers,
+              machine: validMachine ? machineNumbers : undefined,
+              version: 1,
+            })
           }
         }
       }
 
-      console.log("[v0] Total valid results found:", results.length)
+      console.log("[v0] Total real results parsed:", results.length)
       return results
     } catch (error) {
       console.error("[v0] Error fetching results:", error)
@@ -168,22 +185,29 @@ export const ExternalProviderService = {
   },
 
   /**
-   * Récupère les derniers résultats pour un tirage spécifique
+   * Compatibilité: retourne tous les résultats sans tag (sans drawName).
+   * @deprecated Préférez fetchAllResultsByMonth pour le tri par tirage.
+   */
+  fetchResultsByMonth: async (month?: string): Promise<Omit<DrawResult, "id">[]> => {
+    const all = await ExternalProviderService.fetchAllResultsByMonth(month)
+    return all.map(({ drawName, ...rest }) => rest)
+  },
+
+  /**
+   * Récupère UNIQUEMENT les vrais résultats officiels d'un tirage donné.
    */
   fetchLatestResults: async (drawName: string): Promise<Omit<DrawResult, "id">[]> => {
-    console.log("[v0] Fetching latest results for:", drawName)
+    console.log("[v0] Fetching real latest results for:", drawName)
 
-    const allResults = await ExternalProviderService.fetchResultsByMonth()
+    const all = await ExternalProviderService.fetchAllResultsByMonth()
     const targetClean = drawName.trim().toUpperCase()
 
-    const filteredResults = allResults.filter((result) => {
-      // Match by comparing dates if we can extract draw name from schedule
-      // For now, return all results as they're already filtered by schedule
-      return true
-    })
+    const filtered = all
+      .filter((r) => r.drawName.toUpperCase() === targetClean)
+      .map(({ drawName: _dn, ...rest }) => rest)
 
-    console.log("[v0] Filtered results count:", filteredResults.length)
-    return filteredResults
+    console.log(`[v0] Real results for ${drawName}:`, filtered.length)
+    return filtered
   },
 
   /**
