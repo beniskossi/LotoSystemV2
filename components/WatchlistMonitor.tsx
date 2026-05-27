@@ -1,19 +1,34 @@
 import React, { useState, useEffect } from 'react';
-import { getWatchlist, removeFromWatchlist } from '../services/userPreferencesService';
+import { getWatchlist, removeFromWatchlist, syncWatchlistFromCloud, syncWatchlistToCloud } from '../services/userPreferencesService';
 import { getDailySummary } from '../services/lotteryService';
 import { NumberBall } from './NumberBall';
-import { Eye, Bell, X, CheckCircle2, Clock, Zap } from 'lucide-react';
+import { Eye, Bell, X, CheckCircle2, Clock, RefreshCw, Cloud } from 'lucide-react';
 
 export const WatchlistMonitor: React.FC = () => {
     const [watchlist, setWatchlist] = useState<number[]>([]);
     const [hits, setHits] = useState<Record<number, { time: string, draw: string }[]>>({});
     const [loading, setLoading] = useState(true);
+    const [syncing, setSyncing] = useState(false);
 
     useEffect(() => {
-        loadStatus();
-        const interval = setInterval(loadStatus, 30000); // Rafraîchir toutes les 30s
+        initialSync();
+        const interval = setInterval(loadStatus, 30000); // Rafraichir toutes les 30s
         return () => clearInterval(interval);
     }, []);
+
+    const initialSync = async () => {
+        setSyncing(true);
+        try {
+            // Sync from cloud first
+            const cloudList = await syncWatchlistFromCloud();
+            setWatchlist(cloudList);
+        } catch (e) {
+            setWatchlist(getWatchlist());
+        } finally {
+            setSyncing(false);
+        }
+        await loadStatus();
+    };
 
     const loadStatus = async () => {
         const list = getWatchlist();
@@ -47,6 +62,15 @@ export const WatchlistMonitor: React.FC = () => {
         loadStatus();
     };
 
+    const handleSyncToCloud = async () => {
+        setSyncing(true);
+        try {
+            await syncWatchlistToCloud();
+        } finally {
+            setSyncing(false);
+        }
+    };
+
     if (watchlist.length === 0) return null;
 
     return (
@@ -63,11 +87,21 @@ export const WatchlistMonitor: React.FC = () => {
                         <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Surveillance des favoris (Aujourd'hui)</p>
                     </div>
                 </div>
-                {Object.keys(hits).length > 0 && (
-                    <div className="flex items-center gap-2 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 px-3 py-1 rounded-full text-[10px] font-black border border-emerald-200 dark:border-emerald-800 animate-pulse">
-                        <Bell size={12} /> ALERTE SORTIE
-                    </div>
-                )}
+                <div className="flex items-center gap-2">
+                    {Object.keys(hits).length > 0 && (
+                        <div className="flex items-center gap-2 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 px-3 py-1 rounded-full text-[10px] font-black border border-emerald-200 dark:border-emerald-800 animate-pulse">
+                            <Bell size={12} /> ALERTE SORTIE
+                        </div>
+                    )}
+                    <button 
+                        onClick={handleSyncToCloud}
+                        disabled={syncing}
+                        className="flex items-center gap-1 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 px-3 py-1 rounded-full text-[10px] font-black border border-blue-200 dark:border-blue-800 hover:bg-blue-200 dark:hover:bg-blue-800/50 transition disabled:opacity-50"
+                    >
+                        {syncing ? <RefreshCw size={12} className="animate-spin" /> : <Cloud size={12} />}
+                        SYNC
+                    </button>
+                </div>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4 relative z-10">

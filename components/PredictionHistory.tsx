@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { getPredictionHistory, clearPredictionHistory } from '../services/predictionHistoryService';
+import { getPredictionHistory, clearPredictionHistory, syncPredictionsFromCloud } from '../services/predictionHistoryService';
 import { fetchResults } from '../services/lotteryService';
 import { performForensicAnalysis } from '../services/postPredictionAnalysisService';
 import type { PredictionHistoryItem, DrawResult, ForensicReport } from '../types';
 import { NumberBall } from './NumberBall';
-import { Trash2, History, ChevronRight, CheckCircle2, XCircle, TrendingUp, Calendar, Microscope } from 'lucide-react';
+import { Trash2, History, TrendingUp, Calendar, Microscope, Cloud, RefreshCw } from 'lucide-react';
 import { useToast } from './ui/Toast';
 import { PredictionForensics } from './PredictionForensics';
 
@@ -17,6 +17,7 @@ export const PredictionHistory: React.FC<PredictionHistoryProps> = ({ drawName }
     const [history, setHistory] = useState<PredictionHistoryItem[]>([]);
     const [results, setResults] = useState<DrawResult[]>([]);
     const [loading, setLoading] = useState(true);
+    const [syncing, setSyncing] = useState(false);
     const [forensicReport, setForensicReport] = useState<ForensicReport | null>(null);
 
     useEffect(() => {
@@ -38,10 +39,27 @@ export const PredictionHistory: React.FC<PredictionHistoryProps> = ({ drawName }
     };
 
     const handleClear = () => {
-        if (window.confirm("Voulez-vous vraiment effacer l'historique des prédictions pour ce jeu ?")) {
+        if (window.confirm("Voulez-vous vraiment effacer l'historique des predictions pour ce jeu ?")) {
             clearPredictionHistory(drawName);
             setHistory([]);
-            showToast("Historique effacé.", "info");
+            showToast("Historique efface.", "info");
+        }
+    };
+
+    const handleSyncFromCloud = async () => {
+        setSyncing(true);
+        try {
+            const count = await syncPredictionsFromCloud(drawName);
+            if (count > 0) {
+                showToast(`${count} nouvelles predictions synchronisees`, "success");
+                await loadData();
+            } else {
+                showToast("Deja a jour", "info");
+            }
+        } catch (e) {
+            showToast("Erreur de synchronisation", "error");
+        } finally {
+            setSyncing(false);
         }
     };
 
@@ -108,13 +126,23 @@ export const PredictionHistory: React.FC<PredictionHistoryProps> = ({ drawName }
                         </div>
                     </div>
                 </div>
-                <button 
-                    onClick={handleClear}
-                    className="flex items-center gap-2 px-4 py-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all font-bold text-xs border border-transparent hover:border-red-100"
-                >
-                    <Trash2 size={16} />
-                    <span>VIDER LE JOURNAL</span>
-                </button>
+                <div className="flex items-center gap-2">
+                    <button 
+                        onClick={handleSyncFromCloud}
+                        disabled={syncing}
+                        className="flex items-center gap-2 px-4 py-2 text-blue-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all font-bold text-xs border border-transparent hover:border-blue-100 disabled:opacity-50"
+                    >
+                        {syncing ? <RefreshCw size={16} className="animate-spin" /> : <Cloud size={16} />}
+                        <span>SYNC CLOUD</span>
+                    </button>
+                    <button 
+                        onClick={handleClear}
+                        className="flex items-center gap-2 px-4 py-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all font-bold text-xs border border-transparent hover:border-red-100"
+                    >
+                        <Trash2 size={16} />
+                        <span>VIDER</span>
+                    </button>
+                </div>
             </div>
 
             <div className="grid gap-6">

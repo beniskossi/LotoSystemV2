@@ -18,38 +18,38 @@ Proxy pour contourner les restrictions CORS lors de la récupération des résul
 Analyse IA des patterns de loterie avec Gemini.
 - **Endpoint**: `POST /functions/v1/ask-oracle`
 - **Body**: 
-```json
+\`\`\`json
 {
   "task": "narrative" | "analyze",
   "drawName": "Reveil",
   "history": [...],
   "metrics": { "entropy": 0.85, "chiSquare": 12.5, "hurst": 0.52 }
 }
-```
+\`\`\`
 
 ### 4. `genetic-optimizer`
 Optimisation génétique des poids algorithmiques.
 - **Endpoint**: `POST /functions/v1/genetic-optimizer`
 - **Body**:
-```json
+\`\`\`json
 {
   "history": [...],
   "baseWeights": { "frequency": 0.2, "markov": 0.3, "equilibrium": 0.5 },
   "config": { "generations": 25, "populationSize": 20 }
 }
-```
+\`\`\`
 
 ### 5. `heavy-math`
 Calculs mathématiques intensifs (entropie, complexité AC, features).
 - **Endpoint**: `POST /functions/v1/heavy-math`
 - **Body**:
-```json
+\`\`\`json
 {
   "task": "platinum_heuristic" | "full_audit",
   "data": [1, 15, 27, 45, 89],
   "history": [...]
 }
-```
+\`\`\`
 
 ### 6. `analyze-prediction`
 Analyse post-tirage de la précision des prédictions.
@@ -64,7 +64,7 @@ Analyse post-tirage de la précision des prédictions.
 
 ### Commandes
 
-```bash
+\`\`\`bash
 # Connexion au projet
 supabase login
 supabase link --project-ref <your-project-ref>
@@ -82,7 +82,7 @@ supabase functions deploy analyze-prediction
 
 # Configurer les secrets (pour ask-oracle)
 supabase secrets set API_KEY=your-gemini-api-key
-```
+\`\`\`
 
 ## Configuration Cron
 
@@ -92,7 +92,7 @@ Les cron jobs sont configurés dans `supabase/cron.json`. Pour les activer:
 2. Activez l'extension `pg_cron`
 3. Exécutez le script SQL suivant:
 
-```sql
+\`\`\`sql
 -- Activer pg_cron
 CREATE EXTENSION IF NOT EXISTS pg_cron;
 
@@ -146,7 +146,7 @@ SELECT cron.schedule(
     body := '{"analyzeAll": true}'::jsonb
   )$$
 );
-```
+\`\`\`
 
 ## Variables d'environnement requises
 
